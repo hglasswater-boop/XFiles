@@ -63,3 +63,10 @@ This keeps tree counts fresh without adding recursive scans or broad refreshes t
 - Clicking the **currently focused breadcrumb** does not clear its descendants; the existing reveal/scroll behavior remains. Non-breadcrumb `revealPath`, expansion toggles, search results and selection actions are unchanged.
 - Update the live tree's expanded set and the persisted session-expanded set together. Do not clear cached child listings, selection, or sort preferences; this is a visibility/expansion change only.
 - JVM regression tests cover normal nested paths, unrelated branch retention, same-level taps, virtual visual parents and non-ancestor navigation. CI checks and actual device verification cover local and SMB breadcrumbs in both panes.
+
+## Image preview deletion (Issue #308)
+
+- Show the same outlined Delete (trash) icon used by the browser selection toolbar in the image viewer's top overlay, with a white tint and the existing localized delete accessibility label. Hide the shortcut for entries that are not writable, including read-only archive members.
+- Only the settled image can be deleted; disable the action during a page transition. Capture that exact entry before displaying the same confirmation dialog as the file list. Canceling the dialog leaves the image and browser unchanged.
+- Submit a single-entry `FileOp.Delete` through the existing operation engine, not a direct filesystem mutation. Keep the preview open and prevent repeat deletion or paging while the operation is running. On success return to the previous screen; the existing operation-event handling refreshes the affected browser listings and counts. On failure or cancellation retain the preview and re-enable the action; the existing result notification reports errors. Leaving the viewer manually does not cancel the submitted operation.
+- Regression coverage checks the delete icon, read-only and disabled states, confirmation target and cancel behavior. Verify success/failure, local and SMB deletion, and browser refresh on-device; preserve image swipe, zoom and Cast controls outside deletion.

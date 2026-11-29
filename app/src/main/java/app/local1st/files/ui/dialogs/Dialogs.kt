@@ -66,26 +66,10 @@ fun MainDialogs(vm: MainViewModel) {
     when (val req = request) {
         null -> Unit
 
-        is DialogRequest.ConfirmDelete -> AlertDialog(
-            onDismissRequest = dismiss,
-            title = { Text(stringResource(R.string.delete)) },
-            text = {
-                val names = req.entries.take(3).joinToString(", ") { it.name }
-                val extra = if (req.entries.size > 3) {
-                    stringResource(R.string.and_more, req.entries.size - 3)
-                } else {
-                    ""
-                }
-                Text(stringResource(R.string.delete_confirmation, names, extra))
-            },
-            confirmButton = {
-                Button(onClick = { vm.performDelete(req.entries) }) {
-                    Text(stringResource(R.string.delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = dismiss) { Text(stringResource(R.string.cancel)) }
-            },
+        is DialogRequest.ConfirmDelete -> ConfirmDeleteDialog(
+            entries = req.entries,
+            onConfirm = { vm.performDelete(req.entries) },
+            onDismiss = dismiss,
         )
 
         is DialogRequest.ConfirmFlattenOneLevel -> AlertDialog(
@@ -172,6 +156,35 @@ fun MainDialogs(vm: MainViewModel) {
             }
         }
     }
+}
+
+@Composable
+internal fun ConfirmDeleteDialog(
+    entries: List<XEntry>,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete)) },
+        text = {
+            val names = entries.take(3).joinToString(", ") { it.name }
+            val extra = if (entries.size > 3) {
+                stringResource(R.string.and_more, entries.size - 3)
+            } else {
+                ""
+            }
+            Text(stringResource(R.string.delete_confirmation, names, extra))
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(stringResource(R.string.delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 @Composable
