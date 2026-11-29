@@ -20,6 +20,7 @@ the original image bytes and does not mirror local transforms.
   `Content-Type`. Local files, content URIs, root and SMB entries can be relayed when
   a nonnegative file size is known. Archive-embedded images are not yet relayable:
   report that limitation explicitly instead of claiming a successful Cast operation.
+- When deleting a displayed image succeeds (Issue #310), rebuild the relay with the remaining images and select the next image (previous at the end), without disconnecting the receiver. If no images remain, close the viewer using the existing close contract.
 - Preserve an image sender controller across hiding/showing image viewer chrome. The
   controller listens for Cast session start/resume and updates the currently selected
   image on a new session. A failed load is surfaced to the user.
