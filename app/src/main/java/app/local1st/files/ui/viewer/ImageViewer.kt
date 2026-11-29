@@ -145,7 +145,9 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
                 ZoomableImagePage(
                     entry = items[page],
                     isSettled = pagerState.settledPage == page,
-                    onToggleBars = { if (!deletionBusy) barsVisible = !barsVisible },
+                    onToggleBars = {
+                        if (pendingDelete == null && runningDelete == null) barsVisible = !barsVisible
+                    },
                     onZoomChanged = { zoomedPages[page] = it },
                 )
             }
@@ -191,7 +193,9 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
                         entry = items[pagerState.settledPage.coerceIn(0, items.lastIndex)],
                         enabled = !pagerState.isScrollInProgress && !deletionBusy,
                         onClick = { target ->
-                            if (!pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null) {
+                            if (!pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null &&
+                                items[pagerState.settledPage.coerceIn(0, items.lastIndex)].id == target.id
+                            ) {
                                 pendingDelete = target
                             }
                         },
