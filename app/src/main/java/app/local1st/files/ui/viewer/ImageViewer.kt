@@ -40,11 +40,13 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -87,29 +89,57 @@ private const val MAX_IMAGE_BYTES = 64L * 1024 * 1024
  * X-plore style full-screen image browser: swipe between sibling images,
  * pinch/double-tap to zoom, tap to toggle the overlay bar.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
-    if (items.isEmpty()) {
+    var deletedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    val selection = remember(items, deletedIds, startIndex) {
+        imagePreviewSelection(items, deletedIds, startIndex)
+    }
+    if (selection == null) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.nothing_to_show), color = Color.White)
         }
         return
     }
-    val pagerState = rememberPagerState(
-        initialPage = startIndex.coerceIn(0, items.size - 1),
-    ) { items.size }
+    // Reset the pager and image-specific state together, so pager key retention cannot
+    // keep a deleted page or select the wrong sibling when an index shifts.
+    key(deletedIds) {
+        ImageViewerPages(
+            items = selection.items,
+            startIndex = selection.index,
+            onClose = onClose,
+            onDeleted = { id ->
+                if (id !in deletedIds) {
+                    deletedIds = ArrayList(deletedIds + id)
+                    if (selection.items.size == 1) onClose()
+                }
+            },
+        )
+    }
+}
+
+private data class ImageDeletion(val targetId: String, val operation: RunningOp)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ImageViewerPages(
+    items: List<XEntry>,
+    startIndex: Int,
+    onClose: () -> Unit,
+    onDeleted: (String) -> Unit,
+) {
+    val pagerState = rememberPagerState(initialPage = startIndex) { items.size }
     var barsVisible by remember { mutableStateOf(true) }
     var pendingDelete by remember { mutableStateOf<XEntry?>(null) }
-    var runningDelete by remember { mutableStateOf<RunningOp?>(null) }
+    var runningDelete by remember { mutableStateOf<ImageDeletion?>(null) }
     val deletionBusy = pendingDelete != null || runningDelete != null
     LaunchedEffect(runningDelete) {
-        val operation = runningDelete ?: return@LaunchedEffect
-        val result = operation.progress.first {
+        val deletion = runningDelete ?: return@LaunchedEffect
+        val result = deletion.operation.progress.first {
             it.state == OpState.DONE || it.state == OpState.FAILED || it.state == OpState.CANCELLED
         }
         if (result.state == OpState.DONE) {
-            onClose()
+            onDeleted(deletion.targetId)
         } else {
             runningDelete = null
         }
@@ -119,7 +149,7 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
             entries = listOf(target),
             onConfirm = {
                 if (pendingDelete == target && runningDelete == null) {
-                    runningDelete = Graph.opEngine.submit(FileOp.Delete(listOf(target)))
+                    runningDelete = ImageDeletion(target.id, Graph.opEngine.submit(FileOp.Delete(listOf(target))))
                     pendingDelete = null
                 }
             },
