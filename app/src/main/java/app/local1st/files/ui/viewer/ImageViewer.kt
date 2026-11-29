@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -63,10 +65,15 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import app.local1st.files.R
 import app.local1st.files.core.fs.XEntry
+import app.local1st.files.core.ops.FileOp
+import app.local1st.files.core.ops.OpState
+import app.local1st.files.core.ops.RunningOp
+import app.local1st.files.ui.dialogs.ConfirmDeleteDialog
 import app.local1st.files.di.Graph
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 private const val MIN_SCALE = 1f
@@ -93,6 +100,32 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
         initialPage = startIndex.coerceIn(0, items.size - 1),
     ) { items.size }
     var barsVisible by remember { mutableStateOf(true) }
+    var pendingDelete by remember { mutableStateOf<XEntry?>(null) }
+    var runningDelete by remember { mutableStateOf<RunningOp?>(null) }
+    val deletionBusy = pendingDelete != null || runningDelete != null
+    LaunchedEffect(runningDelete) {
+        val operation = runningDelete ?: return@LaunchedEffect
+        val result = operation.progress.first {
+            it.state == OpState.DONE || it.state == OpState.FAILED || it.state == OpState.CANCELLED
+        }
+        if (result.state == OpState.DONE) {
+            onClose()
+        } else {
+            runningDelete = null
+        }
+    }
+    pendingDelete?.let { target ->
+        ConfirmDeleteDialog(
+            entries = listOf(target),
+            onConfirm = {
+                if (pendingDelete == target && runningDelete == null) {
+                    runningDelete = Graph.opEngine.submit(FileOp.Delete(listOf(target)))
+                    pendingDelete = null
+                }
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
     val zoomedPages = remember { mutableStateMapOf<Int, Boolean>() }
     val currentZoomed = zoomedPages[pagerState.currentPage] == true
 
@@ -104,7 +137,7 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pagerState,
-                userScrollEnabled = !currentZoomed,
+                userScrollEnabled = !currentZoomed && !deletionBusy,
                 beyondViewportPageCount = 1,
                 key = { items[it].id },
                 modifier = Modifier.fillMaxSize(),
@@ -112,7 +145,7 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
                 ZoomableImagePage(
                     entry = items[page],
                     isSettled = pagerState.settledPage == page,
-                    onToggleBars = { barsVisible = !barsVisible },
+                    onToggleBars = { if (!deletionBusy) barsVisible = !barsVisible },
                     onZoomChanged = { zoomedPages[page] = it },
                 )
             }
@@ -154,6 +187,15 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    ImageDeleteButton(
+                        entry = items[pagerState.settledPage.coerceIn(0, items.lastIndex)],
+                        enabled = !pagerState.isScrollInProgress && !deletionBusy,
+                        onClick = { target ->
+                            if (!pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null) {
+                                pendingDelete = target
+                            }
+                        },
+                    )
                     EditionImageCastButton()
                     Text(
                         "${pagerState.currentPage + 1}/${items.size}",
@@ -163,6 +205,34 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ImageDeleteButton(
+    entry: XEntry,
+    enabled: Boolean,
+    onClick: (XEntry) -> Unit,
+) {
+    if (!entry.canWrite) return
+    val label = stringResource(R.string.delete)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = { onClick(entry) },
+            enabled = enabled,
+            modifier = Modifier.testTag("image-delete"),
+        ) {
+            Icon(
+                Icons.Outlined.Delete,
+                contentDescription = label,
+                tint = Color.White.copy(alpha = if (enabled) 1f else 0.38f),
+            )
         }
     }
 }
