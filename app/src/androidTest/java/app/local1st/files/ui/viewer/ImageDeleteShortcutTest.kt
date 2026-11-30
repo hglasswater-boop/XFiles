@@ -1,6 +1,11 @@
 package app.local1st.files.ui.viewer
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import app.local1st.files.ui.components.ImagePreviewActions
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,60 +28,59 @@ class ImageDeleteShortcutTest {
     private val entry = XEntry("file:///tmp/second.jpg", "second.jpg", false)
 
     @Test
-    fun deleteShortcutPassesCurrentImageOnly() {
-        var selected: XEntry? = null
+    fun previewShowsOnlyDeleteShareAndCast() {
+        var deleted = 0
+        var shared = 0
+        var cast = 0
         compose.setContent {
             MaterialTheme {
-                FileSelectionActions(
+                ImagePreviewActions(
                     enabled = true,
-                    canCompress = true,
+                    canDelete = true,
                     canShare = true,
-                    compressLabel = "Compress",
-                ) { action ->
-                    if (action == FileSelectionAction.DELETE) selected = entry
-                }
+                    onDelete = { deleted++ },
+                    onShare = { shared++ },
+                    castButton = {
+                        TextButton(onClick = { cast++ }, modifier = Modifier.testTag("preview-cast")) {
+                            Text("Cast")
+                        }
+                    },
+                )
             }
         }
+        listOf("copy", "move", "compress").forEach {
+            compose.onNodeWithTag("file-action-$it").assertDoesNotExist()
+        }
         compose.onNodeWithTag("file-action-delete").performClick()
-        compose.runOnIdle { assertEquals(entry, selected) }
+        compose.onNodeWithTag("file-action-share").performClick()
+        compose.onNodeWithTag("preview-cast").performClick()
+        compose.runOnIdle {
+            assertEquals(1, deleted)
+            assertEquals(1, shared)
+            assertEquals(1, cast)
+        }
     }
 
     @Test
     fun readOnlyImageHasNoDeleteShortcut() {
         compose.setContent {
             MaterialTheme {
-                FileSelectionActions(
-                    enabled = true,
-                    canMove = false,
-                    showDelete = false,
-                    canCompress = true,
-                    canShare = false,
-                    compressLabel = "Compress",
-                    onAction = {},
-                )
+                ImagePreviewActions(true, false, false, {}, {}, {})
             }
         }
         compose.onNodeWithTag("file-action-delete").assertDoesNotExist()
-        compose.onNodeWithTag("file-action-move").assertIsNotEnabled()
         compose.onNodeWithTag("file-action-share").assertIsNotEnabled()
     }
 
     @Test
-    fun deletionIsDisabledDuringPagingOrPendingOperation() {
+    fun fileActionsAreDisabledDuringPagingOrPendingOperation() {
         compose.setContent {
             MaterialTheme {
-                FileSelectionActions(
-                    enabled = false,
-                    canCompress = true,
-                    canShare = true,
-                    compressLabel = "Compress",
-                    onAction = {},
-                )
+                ImagePreviewActions(false, true, true, {}, {}, {})
             }
         }
-        FileSelectionAction.entries.forEach { action ->
-            compose.onNodeWithTag("file-action-${action.name.lowercase()}").assertIsNotEnabled()
-        }
+        compose.onNodeWithTag("file-action-delete").assertIsNotEnabled()
+        compose.onNodeWithTag("file-action-share").assertIsNotEnabled()
     }
 
     @Test
