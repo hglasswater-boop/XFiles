@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -22,25 +23,47 @@ internal fun FileSelectionActions(
     canCompress: Boolean,
     canShare: Boolean,
     compressLabel: String,
-    canMove: Boolean = true,
-    showDelete: Boolean = true,
     onAction: (FileSelectionAction) -> Unit,
 ) {
     Row {
         FileActionButton(FileSelectionAction.COPY, stringResource(R.string.copy_to),
             Icons.Outlined.ContentCopy, enabled, onAction)
         FileActionButton(FileSelectionAction.MOVE, stringResource(R.string.move_to),
-            Icons.AutoMirrored.Outlined.DriveFileMove, enabled && canMove, onAction)
-        if (showDelete) {
-            FileActionButton(FileSelectionAction.DELETE, stringResource(R.string.delete),
-                Icons.Outlined.Delete, enabled, onAction)
-        }
+            Icons.AutoMirrored.Outlined.DriveFileMove, enabled, onAction)
+        DeleteActionButton(enabled) { onAction(FileSelectionAction.DELETE) }
         FileActionButton(FileSelectionAction.COMPRESS, compressLabel,
             Icons.Outlined.Archive, enabled && canCompress, onAction)
-        FileActionButton(FileSelectionAction.SHARE,
-            stringResource(if (canShare) R.string.share else R.string.share_requires_local_files),
-            Icons.Outlined.Share, enabled && canShare, onAction)
+        ShareActionButton(enabled, canShare) { onAction(FileSelectionAction.SHARE) }
     }
+}
+
+@Composable
+internal fun ImagePreviewActions(
+    enabled: Boolean,
+    canDelete: Boolean,
+    canShare: Boolean,
+    onDelete: () -> Unit,
+    onShare: () -> Unit,
+    castButton: @Composable () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (canDelete) DeleteActionButton(enabled, onDelete)
+        ShareActionButton(enabled, canShare, onShare)
+        castButton()
+    }
+}
+
+@Composable
+private fun DeleteActionButton(enabled: Boolean, onClick: () -> Unit) {
+    FileActionButton(FileSelectionAction.DELETE, stringResource(R.string.delete),
+        Icons.Outlined.Delete, enabled) { onClick() }
+}
+
+@Composable
+private fun ShareActionButton(enabled: Boolean, canShare: Boolean, onClick: () -> Unit) {
+    FileActionButton(FileSelectionAction.SHARE,
+        stringResource(if (canShare) R.string.share else R.string.share_requires_local_files),
+        Icons.Outlined.Share, enabled && canShare) { onClick() }
 }
 
 @Composable
