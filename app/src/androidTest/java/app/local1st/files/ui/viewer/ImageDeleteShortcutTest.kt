@@ -10,6 +10,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.local1st.files.R
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.ui.dialogs.ConfirmDeleteDialog
+import app.local1st.files.ui.components.FileSelectionActions
+import app.local1st.files.ui.components.FileSelectionAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -25,10 +27,17 @@ class ImageDeleteShortcutTest {
         var selected: XEntry? = null
         compose.setContent {
             MaterialTheme {
-                ImageDeleteButton(entry, enabled = true) { selected = it }
+                FileSelectionActions(
+                    enabled = true,
+                    canCompress = true,
+                    canShare = true,
+                    compressLabel = "Compress",
+                ) { action ->
+                    if (action == FileSelectionAction.DELETE) selected = entry
+                }
             }
         }
-        compose.onNodeWithTag("image-delete").performClick()
+        compose.onNodeWithTag("file-action-delete").performClick()
         compose.runOnIdle { assertEquals(entry, selected) }
     }
 
@@ -36,20 +45,58 @@ class ImageDeleteShortcutTest {
     fun readOnlyImageHasNoDeleteShortcut() {
         compose.setContent {
             MaterialTheme {
-                ImageDeleteButton(entry.copy(canWrite = false), enabled = true) {}
+                FileSelectionActions(
+                    enabled = true,
+                    canMove = false,
+                    showDelete = false,
+                    canCompress = true,
+                    canShare = false,
+                    compressLabel = "Compress",
+                    onAction = {},
+                )
             }
         }
-        compose.onNodeWithTag("image-delete").assertDoesNotExist()
+        compose.onNodeWithTag("file-action-delete").assertDoesNotExist()
+        compose.onNodeWithTag("file-action-move").assertIsNotEnabled()
+        compose.onNodeWithTag("file-action-share").assertIsNotEnabled()
     }
 
     @Test
     fun deletionIsDisabledDuringPagingOrPendingOperation() {
         compose.setContent {
             MaterialTheme {
-                ImageDeleteButton(entry, enabled = false) {}
+                FileSelectionActions(
+                    enabled = false,
+                    canCompress = true,
+                    canShare = true,
+                    compressLabel = "Compress",
+                    onAction = {},
+                )
             }
         }
-        compose.onNodeWithTag("image-delete").assertIsNotEnabled()
+        FileSelectionAction.entries.forEach { action ->
+            compose.onNodeWithTag("file-action-${action.name.lowercase()}").assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun commonToolbarDispatchesEachActionExactlyOnce() {
+        val actions = mutableListOf<FileSelectionAction>()
+        compose.setContent {
+            MaterialTheme {
+                FileSelectionActions(
+                    enabled = true,
+                    canCompress = true,
+                    canShare = true,
+                    compressLabel = "Compress",
+                    onAction = { actions.add(it) },
+                )
+            }
+        }
+        FileSelectionAction.entries.forEach { action ->
+            compose.onNodeWithTag("file-action-${action.name.lowercase()}").performClick()
+        }
+        compose.runOnIdle { assertEquals(FileSelectionAction.entries.toList(), actions) }
     }
 
     @Test
