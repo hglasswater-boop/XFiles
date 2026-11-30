@@ -66,19 +66,15 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.local1st.files.R
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.ops.FileOp
 import app.local1st.files.core.ops.OpState
 import app.local1st.files.core.ops.RunningOp
 import app.local1st.files.core.util.IntentUtils
-import app.local1st.files.ui.components.FileSelectionAction
-import app.local1st.files.ui.components.FileSelectionActions
+import app.local1st.files.ui.components.ImagePreviewActions
 import app.local1st.files.ui.dialogs.ConfirmDeleteDialog
 import app.local1st.files.ui.main.MainViewModel
-import app.local1st.files.ui.main.isFileOperationDestination
-import app.local1st.files.ui.main.paneLocationName
 import app.local1st.files.di.Graph
 import java.io.File
 import java.io.IOException
@@ -142,18 +138,7 @@ private fun ImageViewerPages(
     var barsVisible by remember { mutableStateOf(true) }
     var pendingDelete by remember { mutableStateOf<XEntry?>(null) }
     var runningDelete by remember { mutableStateOf<ImageDeletion?>(null) }
-    var leaving by remember { mutableStateOf(false) }
     val deletionBusy = pendingDelete != null || runningDelete != null
-    val activePane by vm.activePane.collectAsStateWithLifecycle()
-    val otherPaneState by vm.panes[1 - activePane].state.collectAsStateWithLifecycle()
-    val destination = vm.otherPaneDestination()
-    val canCompress = isFileOperationDestination(destination)
-    val destinationName = paneLocationName(destination, otherPaneState.focusedDirId)
-    val compressLabel = if (canCompress) {
-        "${stringResource(R.string.compress_to)} $destinationName"
-    } else {
-        stringResource(R.string.cannot_write, destinationName)
-    }
     LaunchedEffect(runningDelete) {
         val deletion = runningDelete ?: return@LaunchedEffect
         val result = deletion.operation.progress.first {
@@ -188,7 +173,7 @@ private fun ImageViewerPages(
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pagerState,
-                userScrollEnabled = !currentZoomed && !deletionBusy && !leaving,
+                userScrollEnabled = !currentZoomed && !deletionBusy,
                 beyondViewportPageCount = 1,
                 key = { items[it].id },
                 modifier = Modifier.fillMaxSize(),
@@ -240,7 +225,6 @@ private fun ImageViewerPages(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    EditionImageCastButton()
                     Text(
                         "${pagerState.currentPage + 1}/${items.size}",
                         color = Color.White,
@@ -260,36 +244,25 @@ private fun ImageViewerPages(
             ) {
                 val target = items[pagerState.settledPage.coerceIn(0, items.lastIndex)]
                 HorizontalFloatingToolbar(expanded = true, content = {
-                    FileSelectionActions(
-                        enabled = !pagerState.isScrollInProgress && !deletionBusy && !leaving,
-                        canMove = target.canWrite,
-                        showDelete = target.canWrite,
-                        canCompress = canCompress,
-                        canShare = IntentUtils.canExternalRead(target),
-                        compressLabel = compressLabel,
-                    ) { action ->
-                        if (!leaving && !pagerState.isScrollInProgress &&
-                            pendingDelete == null && runningDelete == null &&
+                    val actionsEnabled = !pagerState.isScrollInProgress && !deletionBusy
+                    fun isCurrentTarget(): Boolean =
+                        !pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null &&
                             items[pagerState.settledPage.coerceIn(0, items.lastIndex)].id == target.id
-                        ) {
-                            when (action) {
-                                FileSelectionAction.DELETE -> if (target.canWrite) pendingDelete = target
-                                FileSelectionAction.SHARE -> vm.shareSelection(listOf(target))
-                                FileSelectionAction.COPY, FileSelectionAction.MOVE, FileSelectionAction.COMPRESS -> {
-                                    if (action != FileSelectionAction.MOVE || target.canWrite) {
-                                        leaving = true
-                                        onClose()
-                                        when (action) {
-                                            FileSelectionAction.COPY -> vm.chooseTransferDestination(false, listOf(target))
-                                            FileSelectionAction.MOVE -> vm.chooseTransferDestination(true, listOf(target))
-                                            FileSelectionAction.COMPRESS -> vm.requestCompress(listOf(target))
-                                            else -> Unit
-                                        }
-                                    }
-                                }
+
+                    ImagePreviewActions(
+                        enabled = actionsEnabled,
+                        canDelete = target.canWrite,
+                        canShare = IntentUtils.canExternalRead(target),
+                        onDelete = {
+                            if (target.canWrite && isCurrentTarget()) pendingDelete = target
+                        },
+                        onShare = {
+                            if (isCurrentTarget() && IntentUtils.canExternalRead(target)) {
+                                vm.shareSelection(listOf(target))
                             }
-                        }
-                    }
+                        },
+                        castButton = { EditionImageCastButton() },
+                    )
                 })
             }
         }
