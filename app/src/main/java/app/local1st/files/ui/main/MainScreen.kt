@@ -577,7 +577,7 @@ private fun OtherPaneTargetChip(
 }
 
 @Composable
-private fun paneLocationName(destination: XEntry?, focusedDirId: String?): String {
+internal fun paneLocationName(destination: XEntry?, focusedDirId: String?): String {
     destination?.name?.takeIf { it.isNotBlank() }?.let { return it }
     val id = focusedDirId ?: return "…"
     if (id.startsWith("${XId.SCHEME_SMB}://")) {
