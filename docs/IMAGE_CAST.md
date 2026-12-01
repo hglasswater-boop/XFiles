@@ -2,7 +2,7 @@
 
 ## Contract (Issue #208)
 
-The image viewer exposes the existing Cast route picker in its top overlay. Selecting a
+The image viewer exposes the existing Cast route picker in its bottom operation toolbar alongside Delete and Share (Issue #312). Selecting a
 Cast device sends the **settled** image to the receiver. Swiping to another image while
 connected replaces the displayed image. Pinch/zoom remains local: the receiver receives
 the original image bytes and does not mirror local transforms.

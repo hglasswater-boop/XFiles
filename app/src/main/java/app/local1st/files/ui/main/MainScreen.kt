@@ -28,15 +28,12 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBackIos
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.NoteAdd
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -80,6 +77,8 @@ import app.local1st.files.core.fs.XId
 import app.local1st.files.di.Graph
 import app.local1st.files.ui.browser.CrumbBarHeight
 import app.local1st.files.ui.browser.PaneView
+import app.local1st.files.ui.components.FileSelectionAction
+import app.local1st.files.ui.components.FileSelectionActions
 import app.local1st.files.ui.components.TooltipIconButton
 import app.local1st.files.ui.dialogs.DialogRequest
 
@@ -136,8 +135,6 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     val canShareSelection = selectedFiles.isNotEmpty() &&
         selectedFiles.all { app.local1st.files.core.util.IntentUtils.canExternalRead(it) }
     val unavailableDestinationLabel = stringResource(R.string.cannot_write, otherPaneName)
-    val copyTargetLabel = stringResource(R.string.copy_to)
-    val moveTargetLabel = stringResource(R.string.move_to)
     val compressTargetLabel = if (canUseOtherPane) {
         "${stringResource(R.string.compress_to)} $otherPaneName"
     } else {
@@ -341,44 +338,20 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                                     style = MaterialTheme.typography.titleMedium,
                                     modifier = Modifier.align(Alignment.CenterVertically),
                                 )
-                                TooltipIconButton(
-                                    label = copyTargetLabel,
-                                    icon = Icons.Outlined.ContentCopy,
+                                FileSelectionActions(
                                     enabled = selectedEntries.isNotEmpty(),
-                                ) {
-                                    vm.chooseTransferDestination(
-                                        move = false,
-                                        sources = selectedEntries,
-                                    )
+                                    canCompress = canUseOtherPane,
+                                    canShare = canShareSelection,
+                                    compressLabel = compressTargetLabel,
+                                ) { action ->
+                                    when (action) {
+                                        FileSelectionAction.COPY -> vm.chooseTransferDestination(false, selectedEntries)
+                                        FileSelectionAction.MOVE -> vm.chooseTransferDestination(true, selectedEntries)
+                                        FileSelectionAction.DELETE -> vm.requestDelete(selectedEntries)
+                                        FileSelectionAction.COMPRESS -> vm.requestCompress(selectedEntries)
+                                        FileSelectionAction.SHARE -> vm.shareSelection(selectedEntries)
+                                    }
                                 }
-                                TooltipIconButton(
-                                    label = moveTargetLabel,
-                                    icon = Icons.AutoMirrored.Outlined.DriveFileMove,
-                                    enabled = selectedEntries.isNotEmpty(),
-                                ) {
-                                    vm.chooseTransferDestination(
-                                        move = true,
-                                        sources = selectedEntries,
-                                    )
-                                }
-                                TooltipIconButton(
-                                    stringResource(R.string.delete),
-                                    Icons.Outlined.Delete,
-                                    enabled = selectedEntries.isNotEmpty(),
-                                ) { vm.requestDelete(selectedEntries) }
-                                TooltipIconButton(
-                                    label = compressTargetLabel,
-                                    icon = Icons.Outlined.Archive,
-                                    enabled = canUseOtherPane && selectedEntries.isNotEmpty(),
-                                ) { vm.requestCompress(selectedEntries) }
-                                TooltipIconButton(
-                                    label = stringResource(
-                                        if (canShareSelection) R.string.share
-                                        else R.string.share_requires_local_files,
-                                    ),
-                                    icon = Icons.Outlined.Share,
-                                    enabled = canShareSelection,
-                                ) { vm.shareSelection(selectedEntries) }
                             } else {
                                 TooltipIconButton(
                                     stringResource(R.string.new_folder),

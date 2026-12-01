@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -25,9 +27,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -58,7 +60,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -70,7 +71,10 @@ import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.ops.FileOp
 import app.local1st.files.core.ops.OpState
 import app.local1st.files.core.ops.RunningOp
+import app.local1st.files.core.util.IntentUtils
+import app.local1st.files.ui.components.ImagePreviewActions
 import app.local1st.files.ui.dialogs.ConfirmDeleteDialog
+import app.local1st.files.ui.main.MainViewModel
 import app.local1st.files.di.Graph
 import java.io.File
 import java.io.IOException
@@ -90,7 +94,7 @@ private const val MAX_IMAGE_BYTES = 64L * 1024 * 1024
  * pinch/double-tap to zoom, tap to toggle the overlay bar.
  */
 @Composable
-fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
+fun ImageViewer(vm: MainViewModel, items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
     var deletedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val selection = remember(items, deletedIds, startIndex) {
         imagePreviewSelection(items, deletedIds, startIndex)
@@ -105,6 +109,7 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
     // keep a deleted page or select the wrong sibling when an index shifts.
     key(deletedIds) {
         ImageViewerPages(
+            vm = vm,
             items = selection.items,
             startIndex = selection.index,
             onClose = onClose,
@@ -120,9 +125,10 @@ fun ImageViewer(items: List<XEntry>, startIndex: Int, onClose: () -> Unit) {
 
 private data class ImageDeletion(val targetId: String, val operation: RunningOp)
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ImageViewerPages(
+    vm: MainViewModel,
     items: List<XEntry>,
     startIndex: Int,
     onClose: () -> Unit,
@@ -219,18 +225,6 @@ private fun ImageViewerPages(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    ImageDeleteButton(
-                        entry = items[pagerState.settledPage.coerceIn(0, items.lastIndex)],
-                        enabled = !pagerState.isScrollInProgress && !deletionBusy,
-                        onClick = { target ->
-                            if (!pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null &&
-                                items[pagerState.settledPage.coerceIn(0, items.lastIndex)].id == target.id
-                            ) {
-                                pendingDelete = target
-                            }
-                        },
-                    )
-                    EditionImageCastButton()
                     Text(
                         "${pagerState.currentPage + 1}/${items.size}",
                         color = Color.White,
@@ -239,34 +233,38 @@ private fun ImageViewerPages(
                     )
                 }
             }
-        }
-    }
-}
+            AnimatedVisibility(
+                visible = barsVisible,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+                    .offset(y = (-24).dp),
+            ) {
+                val target = items[pagerState.settledPage.coerceIn(0, items.lastIndex)]
+                HorizontalFloatingToolbar(expanded = true, content = {
+                    val actionsEnabled = !pagerState.isScrollInProgress && !deletionBusy
+                    fun isCurrentTarget(): Boolean =
+                        !pagerState.isScrollInProgress && pendingDelete == null && runningDelete == null &&
+                            items[pagerState.settledPage.coerceIn(0, items.lastIndex)].id == target.id
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ImageDeleteButton(
-    entry: XEntry,
-    enabled: Boolean,
-    onClick: (XEntry) -> Unit,
-) {
-    if (!entry.canWrite) return
-    val label = stringResource(R.string.delete)
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
-    ) {
-        IconButton(
-            onClick = { onClick(entry) },
-            enabled = enabled,
-            modifier = Modifier.testTag("image-delete"),
-        ) {
-            Icon(
-                Icons.Outlined.Delete,
-                contentDescription = label,
-                tint = Color.White.copy(alpha = if (enabled) 1f else 0.38f),
-            )
+                    ImagePreviewActions(
+                        enabled = actionsEnabled,
+                        canDelete = target.canWrite,
+                        canShare = IntentUtils.canExternalRead(target),
+                        onDelete = {
+                            if (target.canWrite && isCurrentTarget()) pendingDelete = target
+                        },
+                        onShare = {
+                            if (isCurrentTarget() && IntentUtils.canExternalRead(target)) {
+                                vm.shareSelection(listOf(target))
+                            }
+                        },
+                        castButton = { EditionImageCastButton() },
+                    )
+                })
+            }
         }
     }
 }
