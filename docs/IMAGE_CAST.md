@@ -6,6 +6,9 @@ The image viewer exposes the existing Cast route picker in its bottom operation 
 Cast device sends the **settled** image to the receiver. Swiping to another image while
 connected replaces the displayed image. Pinch/zoom remains local: the receiver receives
 the original image bytes and does not mirror local transforms.
+The floating toolbar sits above the bottom operation-message area so Delete, Share,
+and Cast remain unobstructed when a deletion result is shown. The operation message
+keeps its existing position.
 
 - The Mobile edition uses the existing Cast SDK session and `CastMediaRelay`; the TV
   edition does not expose a sender button.
