@@ -1,6 +1,19 @@
 package app.local1st.files.ui.viewer
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -19,6 +32,7 @@ import app.local1st.files.ui.components.FileSelectionActions
 import app.local1st.files.ui.components.FileSelectionAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -58,6 +72,48 @@ class ImageDeleteShortcutTest {
             assertEquals(1, deleted)
             assertEquals(1, shared)
             assertEquals(1, cast)
+        }
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Test
+    fun deleteResultDoesNotCoverThePreviewActions() {
+        compose.setContent {
+            MaterialTheme {
+                val messages = remember { SnackbarHostState() }
+                LaunchedEffect(messages) {
+                    messages.showSnackbar("Deleted item", duration = SnackbarDuration.Indefinite)
+                }
+                Box(Modifier.fillMaxSize()) {
+                    Box(imagePreviewToolbarPlacement()) {
+                        ImagePreviewActions(
+                            enabled = true,
+                            canDelete = true,
+                            canShare = true,
+                            onDelete = {},
+                            onShare = {},
+                            castButton = {
+                                TextButton(onClick = {}, modifier = Modifier.testTag("preview-cast")) {
+                                    Text("Cast")
+                                }
+                            },
+                        )
+                    }
+                    SnackbarHost(
+                        hostState = messages,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility),
+                    ) { data ->
+                        Snackbar(data, modifier = Modifier.testTag("delete-result"))
+                    }
+                }
+            }
+        }
+        val result = compose.onNodeWithTag("delete-result").fetchSemanticsNode().boundsInRoot
+        listOf("file-action-delete", "file-action-share", "preview-cast").forEach { tag ->
+            val button = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag must be entirely above the result message", button.bottom <= result.top)
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -85,6 +85,15 @@ import kotlinx.coroutines.withContext
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 6f
 private const val DOUBLE_TAP_SCALE = 2.5f
+private val ImagePreviewToolbarBottomClearance = 96.dp
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BoxScope.imagePreviewToolbarPlacement(): Modifier = Modifier
+    .align(Alignment.BottomCenter)
+    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
+    // Leave the existing bottom snackbar lane free without moving the message.
+    .padding(bottom = ImagePreviewToolbarBottomClearance)
 
 /** Upper bound for buffering an archive-embedded image fully into memory. */
 private const val MAX_IMAGE_BYTES = 64L * 1024 * 1024
@@ -237,10 +246,7 @@ private fun ImageViewerPages(
                 visible = barsVisible,
                 enter = fadeIn(),
                 exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-                    .offset(y = (-24).dp),
+                modifier = imagePreviewToolbarPlacement(),
             ) {
                 val target = items[pagerState.settledPage.coerceIn(0, items.lastIndex)]
                 HorizontalFloatingToolbar(expanded = true, content = {
