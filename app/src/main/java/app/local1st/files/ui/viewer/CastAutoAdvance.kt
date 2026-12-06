@@ -22,6 +22,7 @@ internal class CastAutoAdvance {
         playbackFailed: Boolean,
         isRemote: Boolean,
         receiverFinished: Boolean = false,
+        onBoundary: (CastAutoAdvanceMode) -> Unit = {},
     ): Int? {
         if (!isRemote || playbackFailed) {
             handledMediaId = null
@@ -42,6 +43,9 @@ internal class CastAutoAdvance {
             CastAutoAdvanceMode.NEXT -> currentIndex + 1
             CastAutoAdvanceMode.PREVIOUS -> currentIndex - 1
         }
-        return targetIndex.takeIf { it in entryIds.indices }
+        return targetIndex.takeIf { it in entryIds.indices } ?: run {
+            onBoundary(mode)
+            null
+        }
     }
 }
