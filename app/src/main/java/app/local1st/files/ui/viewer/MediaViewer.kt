@@ -159,6 +159,7 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
     DisposableEffect(player, viewerOwner) {
         val listener = object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
+                if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) return
                 val reportedIndex = p.currentMediaItemIndex.coerceIn(0, castSession.entries.lastIndex)
                 val isRemoteNow = p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
                 val handoffTarget = when {
@@ -193,6 +194,7 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
             }
 
             override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
+                if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) return
                 val isRemoteNow = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
                 if (isRemoteNow) {
                     val targetIndex = lastLocalIndex.coerceIn(0, castSession.entries.lastIndex)
@@ -213,7 +215,9 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
         }
         player.addListener(listener)
         onDispose {
-            saveCurrentVideoResume(context, castSession.entries, player)
+            if (CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) {
+                saveCurrentVideoResume(context, castSession.entries, player)
+            }
             player.removeListener(listener)
             CastPlaybackSessionManager.releaseViewer(castSession, viewerOwner)
         }
@@ -239,7 +243,8 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
 
         while (isActive) {
             delay(VIDEO_RESUME_SAVE_INTERVAL_MS)
-            if (!isMatchingPlaybackMediaId(resumeEntry.id, player.currentMediaItem?.mediaId)
+            if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner) ||
+                !isMatchingPlaybackMediaId(resumeEntry.id, player.currentMediaItem?.mediaId)
             ) break
             saveVideoResume(context, resumeEntry, player)
         }
@@ -537,6 +542,7 @@ internal fun mediaUri(entry: XEntry) = when {
 internal fun isVideoEntry(entry: XEntry): Boolean =
     FileTypes.categoryOf(entry.name, entry.mime) == FileCategory.VIDEO
 
+@androidx.annotation.OptIn(UnstableApi::class)
 internal fun buildViewerMediaItem(item: XEntry): MediaItem =
     MediaItem.Builder()
         .setMediaId(item.id)
