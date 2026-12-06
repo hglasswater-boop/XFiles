@@ -222,7 +222,6 @@ internal object CastPlaybackSessionManager {
         startIndex: Int,
         viewerOwner: Any,
     ): Session = synchronized(lock) {
-        cancelBoundaryLookup()
         serviceContext = context.applicationContext
         val ids = entries.map { it.id }
         val resolvedStartIndex = startIndex.coerceIn(0, mediaItems.lastIndex.coerceAtLeast(0))
@@ -236,26 +235,31 @@ internal object CastPlaybackSessionManager {
             val targetMediaId = startEntry?.id
             if (targetMediaId != null) {
                 val reportedRemoteMediaId = existing.remotePlayer.currentMediaItem?.mediaId
+                // Reopening the live controls (including during a boundary lookup or handoff)
+                // is not an explicit media selection and must not restart the receiver.
+                if (!changedFolder && requestedStartMs == null &&
+                    existing.handoffTracker.presentationMediaId(true, reportedRemoteMediaId) == targetMediaId
+                ) {
+                    viewerSession = existing
+                    this.viewerOwner = viewerOwner
+                    publishRemoteStateLocked(existing)
+                    updateKeepAliveLocked()
+                    return@synchronized existing
+                }
+                cancelBoundaryLookup()
                 // Mark the new selection before replacing the inactive local playlist. Any Cast
                 // callbacks triggered during replacement must not reselect the old folder.
                 existing.handoffTracker.beginRemoteHandoff(targetMediaId)
                 if (changedFolder) {
                     // Keep the Cast player/receiver and HTTP listener alive. An active receiver
                     // may still fetch ranges from the previous folder while the new item loads.
-                    existing.relay.register(entries)
-                    existing.originalMediaItems.putAll(mediaItems.associateBy(MediaItem::mediaId))
-                    existing.playlist.replace(entries, mediaItems)
-                    existing.localPlayer.setMediaItems(
-                        mediaItems,
-                        resolvedStartIndex,
-                        initialStartMs ?: C.TIME_UNSET,
-                    )
+                    replaceFolderPlaylist(existing, entries, mediaItems, resolvedStartIndex, initialStartMs)
                 }
                 existing.handoffTracker.observe(
                     isRemote = true,
                     reportedMediaId = reportedRemoteMediaId,
                 )
-                prewarmCastWindow(existing.relay, existing.entries, resolvedStartIndex)
+                if (!changedFolder) prewarmCastWindow(existing.relay, existing.entries, resolvedStartIndex)
 
                 if (changedFolder) {
                     selectRemoteMedia(
@@ -292,6 +296,7 @@ internal object CastPlaybackSessionManager {
             return@synchronized existing
         }
 
+        cancelBoundaryLookup()
         val appContext = context.applicationContext
         val playlistState = CastPlaylistState(entries, mediaItems)
         val originalMediaItems = ConcurrentHashMap(mediaItems.associateBy(MediaItem::mediaId))
@@ -414,6 +419,7 @@ internal object CastPlaybackSessionManager {
                             reportedMediaId = created.remotePlayer.currentMediaItem?.mediaId,
                         )
                     } else if (!remoteNow) {
+                        cancelBoundaryLookup()
                         created.handoffTracker.noteLocalMedia(created.castPlayer.currentMediaItem?.mediaId)
                     }
                     remotePreviously = remoteNow
@@ -528,6 +534,24 @@ internal object CastPlaybackSessionManager {
         }
     }
 
+    fun isViewerOwner(session: Session, owner: Any): Boolean = synchronized(lock) {
+        viewerSession === session && isCurrentCastViewerOwner(viewerOwner, owner)
+    }
+
+    private fun replaceFolderPlaylist(
+        session: Session,
+        entries: List<XEntry>,
+        items: List<MediaItem>,
+        index: Int,
+        positionMs: Long?,
+    ) {
+        session.relay.register(entries)
+        session.originalMediaItems.putAll(items.associateBy(MediaItem::mediaId))
+        session.playlist.replace(entries, items)
+        session.localPlayer.setMediaItems(items, index, positionMs ?: C.TIME_UNSET)
+        prewarmCastWindow(session.relay, entries, index)
+    }
+
     private fun selectRemoteMedia(
         castPlayer: CastPlayer,
         handoffTracker: CastHandoffTracker,
@@ -614,10 +638,7 @@ internal object CastPlaybackSessionManager {
                 // No longer a pending lookup: callbacks during the handoff must not cancel it.
                 boundaryLookup = null
                 session.handoffTracker.beginRemoteHandoff(entries[index].id)
-                session.relay.register(entries)
-                session.originalMediaItems.putAll(items.associateBy(MediaItem::mediaId))
-                session.playlist.replace(entries, items)
-                session.localPlayer.setMediaItems(items, index, C.TIME_UNSET)
+                replaceFolderPlaylist(session, entries, items, index, null)
                 selectRemoteMedia(
                     castPlayer = session.castPlayer,
                     handoffTracker = session.handoffTracker,
