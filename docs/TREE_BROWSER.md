@@ -10,6 +10,12 @@ This document defines the Android phone browser-tree state and refresh contract.
 - Operations handled by `OperationEngine` report affected container ids; direct mutation flows such as new-folder/new-text creation refresh their affected directory through `PaneController`.
 - Refresh work is scoped to affected directories. A change in one directory must not force an application-wide or whole-tree rescan.
 
+## Entry timestamps (Issue #316)
+
+- Ordinary folder and file rows display their last modification time (`XEntry.mtime`), matching the existing `SortBy.DATE` comparator. Do not substitute a creation timestamp when the modification time is unknown (omit the date instead). Preserve `creationTime` metadata for details and other existing consumers.
+- SMB uses the server-provided directory modification time (Rust or SMBJ). Adding, removing or renaming a direct child may change it; changes inside deeper descendants need not change it. Reuse the existing parent listing refresh and sorting; no recursive scans or extra per-folder requests.
+- Regression tests verify that differing creation/modification timestamps display the modification time, that an updated modification time changes the date, and that unknown modification time is not replaced by creation time. On-device verification: select modification date descending, add a file directly to a child folder, refresh the parent listing and compare the displayed time and order with the NAS.
+
 ## Folder and file counts
 
 Tree rows may show the number of **direct** child folders and files for an ordinary directory. These counts are intentionally non-recursive and are loaded lazily for rows whose child listing is not already available.
