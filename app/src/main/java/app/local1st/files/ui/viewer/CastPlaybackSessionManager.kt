@@ -24,7 +24,13 @@ import app.local1st.files.core.cast.CastPlaybackNotificationState
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.prefs.VideoResumeStore
 import app.local1st.files.core.prefs.resolveVideoPlaybackStartPosition
+import app.local1st.files.di.Graph
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -182,6 +188,7 @@ internal object CastPlaybackSessionManager {
     private var viewerOwner: Any? = null
     private var serviceContext: Context? = null
     private var keepAliveRunning = false
+    private var boundaryLookup: Job? = null
 
     private val _activePlayback = MutableStateFlow<ActiveCastPlayback?>(null)
     val activePlayback = _activePlayback.asStateFlow()
@@ -190,7 +197,15 @@ internal object CastPlaybackSessionManager {
     val autoAdvanceMode = _autoAdvanceMode.asStateFlow()
 
     fun setAutoAdvanceMode(mode: CastAutoAdvanceMode) {
-        _autoAdvanceMode.value = mode
+        synchronized(lock) {
+            if (_autoAdvanceMode.value != mode) cancelBoundaryLookup()
+            _autoAdvanceMode.value = mode
+        }
+    }
+
+    private fun cancelBoundaryLookup() {
+        boundaryLookup?.cancel()
+        boundaryLookup = null
     }
 
     private val openControlRequestChannel = Channel<Unit>(Channel.CONFLATED)
@@ -207,6 +222,7 @@ internal object CastPlaybackSessionManager {
         startIndex: Int,
         viewerOwner: Any,
     ): Session = synchronized(lock) {
+        cancelBoundaryLookup()
         serviceContext = context.applicationContext
         val ids = entries.map { it.id }
         val resolvedStartIndex = startIndex.coerceIn(0, mediaItems.lastIndex.coerceAtLeast(0))
@@ -312,6 +328,7 @@ internal object CastPlaybackSessionManager {
             playlist = playlistState,
             handoffTracker = handoffTracker,
             onRemoteSelection = { mediaItemIndex, positionMs ->
+                cancelBoundaryLookup()
                 selectRemoteMedia(
                     castPlayer = castPlayer,
                     handoffTracker = handoffTracker,
@@ -534,6 +551,13 @@ internal object CastPlaybackSessionManager {
     }
 
     private fun maybeAutoAdvanceLocked(session: Session) {
+        val naturallyEnded = isRemote(session) &&
+            !session.handoffTracker.isPending &&
+            session.castPlayer.playerError == null &&
+            session.remotePlayer.playerError == null &&
+            (session.remotePlayer.playbackState == Player.STATE_ENDED ||
+                (session.remotePlayer.playbackState == Player.STATE_IDLE && receiverReportsFinishedIdle()))
+        if (!naturallyEnded) cancelBoundaryLookup()
         val selectedMediaId = session.handoffTracker.presentationMediaId(
             isRemote = true,
             reportedMediaId = session.remotePlayer.currentMediaItem?.mediaId,
@@ -549,6 +573,10 @@ internal object CastPlaybackSessionManager {
             isRemote = isRemote(session),
             receiverFinished = session.remotePlayer.playbackState == Player.STATE_IDLE &&
                 receiverReportsFinishedIdle(),
+            onBoundary = { mode ->
+                session.entries.firstOrNull { it.id == selectedMediaId }
+                    ?.let { lookupSiblingFolder(session, it, mode) }
+            },
         ) ?: return
         selectRemoteMedia(
             castPlayer = session.castPlayer,
@@ -559,6 +587,49 @@ internal object CastPlaybackSessionManager {
             mediaItemIndex = nextIndex,
             positionMs = null,
         )
+    }
+
+    private fun lookupSiblingFolder(session: Session, current: XEntry, mode: CastAutoAdvanceMode) {
+        if (!isVideoEntry(current)) return
+        cancelBoundaryLookup()
+        boundaryLookup = Graph.appScope.launch(Dispatchers.Main) {
+            val entries = try {
+                withContext(Dispatchers.IO) { resolveCastSiblingFolder(current, mode) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.util.Log.w("XFilesCast", "Unable to resolve adjacent video folder")
+                null
+            } ?: return@launch
+            synchronized(lock) {
+                if (activeSession !== session || !isRemote(session) ||
+                    _autoAdvanceMode.value != mode || session.handoffTracker.isPending ||
+                    session.castPlayer.playerError != null || session.remotePlayer.playerError != null ||
+                    session.handoffTracker.presentationMediaId(true, session.remotePlayer.currentMediaItem?.mediaId) != current.id ||
+                    (session.remotePlayer.playbackState != Player.STATE_ENDED &&
+                        !(session.remotePlayer.playbackState == Player.STATE_IDLE && receiverReportsFinishedIdle()))
+                ) return@synchronized
+                val items = entries.map(::buildViewerMediaItem)
+                val index = if (mode == CastAutoAdvanceMode.NEXT) 0 else entries.lastIndex
+                // No longer a pending lookup: callbacks during the handoff must not cancel it.
+                boundaryLookup = null
+                session.handoffTracker.beginRemoteHandoff(entries[index].id)
+                session.relay.register(entries)
+                session.originalMediaItems.putAll(items.associateBy(MediaItem::mediaId))
+                session.playlist.replace(entries, items)
+                session.localPlayer.setMediaItems(items, index, C.TIME_UNSET)
+                selectRemoteMedia(
+                    castPlayer = session.castPlayer,
+                    handoffTracker = session.handoffTracker,
+                    relay = session.relay,
+                    entries = entries,
+                    mediaItems = items,
+                    mediaItemIndex = index,
+                    positionMs = null,
+                )
+                publishRemoteStateLocked(session)
+            }
+        }
     }
 
     /** Cast reports finished as an IDLE reason on receivers that do not expose STATE_ENDED. */
@@ -631,6 +702,7 @@ internal object CastPlaybackSessionManager {
 
     private fun destroyLocked(session: Session) {
         if (activeSession === session) {
+            cancelBoundaryLookup()
             activeSession = null
             _activePlayback.value = null
         }
