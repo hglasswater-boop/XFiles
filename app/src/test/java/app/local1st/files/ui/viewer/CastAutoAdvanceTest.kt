@@ -16,6 +16,7 @@ class CastAutoAdvanceTest {
         error: Boolean = false,
         remote: Boolean = true,
         receiverFinished: Boolean = false,
+        onBoundary: (CastAutoAdvanceMode) -> Unit = {},
     ): Int? = nextOnEnd(
         mode = mode,
         entryIds = items,
@@ -25,6 +26,7 @@ class CastAutoAdvanceTest {
         playbackFailed = error,
         isRemote = remote,
         receiverFinished = receiverFinished,
+        onBoundary = onBoundary,
     )
 
     @Test
@@ -129,5 +131,19 @@ class CastAutoAdvanceTest {
         assertNull(advance.onState(mode = CastAutoAdvanceMode.PREVIOUS))
         assertNull(advance.onState(state = Player.STATE_READY))
         assertEquals(0, advance.onState(mode = CastAutoAdvanceMode.PREVIOUS))
+    }
+    @Test
+    fun boundaryIsReportedOnceOnlyForNaturalDirectionalCompletion() {
+        val advance = CastAutoAdvance()
+        val modes = mutableListOf<CastAutoAdvanceMode>()
+        val callback: (CastAutoAdvanceMode) -> Unit = { modes.add(it) }
+        assertNull(advance.onState(mediaId = "c", pending = true, onBoundary = callback))
+        assertNull(advance.onState(mediaId = "c", onBoundary = callback))
+        assertNull(advance.onState(mediaId = "c", onBoundary = callback))
+        assertEquals(listOf(CastAutoAdvanceMode.NEXT), modes)
+        assertNull(advance.onState(mediaId = "a", mode = CastAutoAdvanceMode.PREVIOUS, onBoundary = callback))
+        assertNull(advance.onState(mediaId = "missing", onBoundary = callback))
+        assertNull(advance.onState(mediaId = "b", mode = CastAutoAdvanceMode.OFF, onBoundary = callback))
+        assertEquals(listOf(CastAutoAdvanceMode.NEXT, CastAutoAdvanceMode.PREVIOUS), modes)
     }
 }
