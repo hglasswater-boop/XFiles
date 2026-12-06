@@ -740,6 +740,8 @@ internal fun VideoThumbnailDetailsButton(
     }
 }
 
+internal fun folderModifiedDate(entry: XEntry): String = Format.dateTime(entry.mtime)
+
 @Composable
 private fun FolderDetailsRow(node: TreeNode, loadFolderCount: Boolean) {
     val entry = node.entry
@@ -759,10 +761,9 @@ private fun FolderDetailsRow(node: TreeNode, loadFolderCount: Boolean) {
     } else {
         ""
     }
-    val timestamp = entry.creationTime.takeIf { it > 0L } ?: entry.mtime
-    val created = if (timestamp > 0L) Format.dateTime(timestamp) else ""
-    if (directCounts == null && fallbackCount.isEmpty() && folderSize == null && created.isEmpty()) return
-    val hasSummary = directCounts != null || fallbackCount.isNotEmpty() || created.isNotEmpty()
+    val modified = folderModifiedDate(entry)
+    if (directCounts == null && fallbackCount.isEmpty() && folderSize == null && modified.isEmpty()) return
+    val hasSummary = directCounts != null || fallbackCount.isNotEmpty() || modified.isNotEmpty()
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (hasSummary) {
@@ -785,9 +786,9 @@ private fun FolderDetailsRow(node: TreeNode, loadFolderCount: Boolean) {
                     )
                     else -> Spacer(Modifier.weight(1f))
                 }
-                if (created.isNotEmpty()) {
+                if (modified.isNotEmpty()) {
                     Text(
-                        created,
+                        modified,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
