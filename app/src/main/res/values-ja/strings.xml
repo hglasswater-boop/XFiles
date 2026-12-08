@@ -9,6 +9,7 @@
     <string name="rename">名前を変更</string>
     <string name="save">保存</string>
     <string name="copy">コピー</string>
+    <string name="copy_location">場所をコピー</string>
     <string name="move">移動</string>
     <string name="share">共有</string>
     <string name="settings">設定</string>
