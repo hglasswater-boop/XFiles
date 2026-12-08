@@ -122,6 +122,11 @@
     <string name="app_tagline">Offline, open-source file manager. No network, no telemetry.</string>
     <string name="source_code">Source code</string>
     <string name="search_files_hint">Search files (* and ? wildcards)</string>
+    <string name="search_match_substring">Contains</string>
+    <string name="search_match_prefix">Starts with</string>
+    <string name="search_match_suffix">Ends with</string>
+    <string name="search_match_exact">Exact match</string>
+    <string name="search_match_mode">Match: %1$s</string>
     <string name="close_search">Close search</string>
     <string name="clear_query">Clear query</string>
     <string name="search_failed">Search failed</string>
