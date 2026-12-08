@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.flowOn
  */
 class DefaultSearchEngine(private val registry: FsRegistry) : SearchEngine {
 
-    override fun search(root: XEntry, query: String): Flow<SearchHit> = flow {
-        val matcher = FilenameSearchQuery.matcher(query)
+    override fun search(root: XEntry, query: String, mode: FilenameMatchMode): Flow<SearchHit> = flow {
+        val matcher = FilenameSearchQuery.matcher(query, mode)
         val deque = ArrayDeque<XEntry>()
         val visitedContainers = HashSet<String>()
         var hits = 0
