@@ -252,4 +252,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">إخفاء لوحة اللقطات</string>
     <string name="player_show_storyboard">إظهار لوحة اللقطات</string>
+    <string name="copy_image_to_clipboard">نسخ الصورة إلى الحافظة</string>
+    <string name="image_clipboard_failed">تعذر نسخ الصورة إلى الحافظة</string>
 </resources>

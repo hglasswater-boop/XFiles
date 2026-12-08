@@ -1,6 +1,7 @@
 package app.local1st.files.core.util
 
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,31 @@ object IntentUtils {
     /** Whether this file can be handed to another Android app as a readable content:// URI. */
     fun canExternalRead(entry: XEntry): Boolean =
         !entry.isDir && (entry.localPath != null || RemoteFileProvider.canServe(entry))
+
+    private fun imageMime(entry: XEntry): String? =
+        entry.mime?.takeIf { it.startsWith("image/") && it != "image/*" }
+            ?: FileTypes.mimeOf(entry.name)?.takeIf { it.startsWith("image/") }
+
+    fun canCopyImage(entry: XEntry): Boolean =
+        entry.canRead && canExternalRead(entry) &&
+            FileTypes.categoryOf(entry.name, entry.mime) == FileCategory.IMAGE &&
+            imageMime(entry) != null
+
+    internal fun imageClipboardData(context: Context, entry: XEntry): ClipData {
+        require(canCopyImage(entry)) { "Not an externally readable image" }
+        val mime = requireNotNull(imageMime(entry))
+        val uri = uriFor(context, entry.copy(mime = mime))
+        return ClipData(entry.name, arrayOf(mime), ClipData.Item(uri))
+    }
+
+    /** Android grants clipboard readers temporary access to this content URI. */
+    fun copyImage(context: Context, entry: XEntry): Boolean = try {
+        val clipboard = requireNotNull(context.getSystemService(ClipboardManager::class.java))
+        clipboard.setPrimaryClip(imageClipboardData(context, entry))
+        true
+    } catch (_: Exception) {
+        false
+    }
 
     /**
      * Builds an Activity result containing readable content URIs for [entries]. The caller receives

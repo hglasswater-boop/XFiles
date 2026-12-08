@@ -204,6 +204,7 @@ private fun reorderContextMenuLabel(id: String): String = when (id) {
     ContextMenuOrderSettings.FAVORITE -> "お気に入りに追加／解除"
     ContextMenuOrderSettings.OPEN_WITH -> stringResource(R.string.open_with)
     ContextMenuOrderSettings.SHARE -> stringResource(R.string.share)
+    ContextMenuOrderSettings.COPY_IMAGE -> stringResource(R.string.copy_image_to_clipboard)
     ContextMenuOrderSettings.COPY_TO -> stringResource(R.string.copy_to)
     ContextMenuOrderSettings.MOVE_TO -> stringResource(R.string.move_to)
     ContextMenuOrderSettings.ZIP -> stringResource(R.string.zip)

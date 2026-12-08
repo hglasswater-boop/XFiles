@@ -248,4 +248,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">隱藏分鏡板</string>
     <string name="player_show_storyboard">顯示分鏡板</string>
+    <string name="copy_image_to_clipboard">將圖片複製到剪貼簿</string>
+    <string name="image_clipboard_failed">無法將圖片複製到剪貼簿</string>
 </resources>

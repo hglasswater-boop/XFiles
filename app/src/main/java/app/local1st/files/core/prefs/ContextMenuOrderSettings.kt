@@ -15,6 +15,7 @@ object ContextMenuOrderSettings {
     const val FAVORITE = "favorite"
     const val OPEN_WITH = "open_with"
     const val SHARE = "share"
+    const val COPY_IMAGE = "copy_image"
     const val COPY_TO = "copy_to"
     const val MOVE_TO = "move_to"
     const val ZIP = "zip"
@@ -25,7 +26,7 @@ object ContextMenuOrderSettings {
 
     val DEFAULT_ORDER = listOf(
         DETAILS, FOLDER_SORT, OPEN_IN_OTHER_PANE, NEW_TEXT_FILE, FLATTEN_ONE_LEVEL, FAVORITE,
-        OPEN_WITH, SHARE, COPY_TO, MOVE_TO, ZIP, EXTRACT, INSTALL, RENAME, DELETE,
+        OPEN_WITH, SHARE, COPY_IMAGE, COPY_TO, MOVE_TO, ZIP, EXTRACT, INSTALL, RENAME, DELETE,
     )
 
     private const val PREFS_NAME = "context_menu_order"

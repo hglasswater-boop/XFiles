@@ -805,6 +805,14 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    fun copyImageToClipboard(entry: XEntry) {
+        if (!IntentUtils.copyImage(Graph.appContext, entry)) {
+            snackbar.tryEmit(text(R.string.image_clipboard_failed))
+        } else if (android.os.Build.VERSION.SDK_INT < 33) {
+            snackbar.tryEmit(text(R.string.copied))
+        }
+    }
+
     fun shareSelection(entries: List<XEntry> = activeCtrl.selectionEntries()) {
         val files = entries.filter { !it.isDir }
         if (files.isEmpty()) {
