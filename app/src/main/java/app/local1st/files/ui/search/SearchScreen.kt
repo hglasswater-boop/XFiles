@@ -178,7 +178,12 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(focusRequester)
                     .onFocusChanged { historyVisible = it.isFocused },
-                placeholder = { Text(stringResource(R.string.search_files_hint)) },
+                placeholder = {
+                    Text(stringResource(
+                        if (matchMode == FilenameMatchMode.SUBSTRING) R.string.search_files_hint
+                        else R.string.start_search,
+                    ))
+                },
                 leadingIcon = {
                     TooltipIconButton(
                         stringResource(R.string.close_search),
