@@ -119,6 +119,11 @@
     <string name="app_tagline">Trình quản lý tệp ngoại tuyến, mã nguồn mở. Không dùng mạng, không thu thập dữ liệu đo từ xa.</string>
     <string name="source_code">Mã nguồn</string>
     <string name="search_files_hint">Tìm kiếm tệp (* và ? ký tự đại diện)</string>
+    <string name="search_match_substring">Chứa</string>
+    <string name="search_match_prefix">Bắt đầu bằng</string>
+    <string name="search_match_suffix">Kết thúc bằng</string>
+    <string name="search_match_exact">Khớp chính xác</string>
+    <string name="search_match_mode">Kiểu khớp: %1$s</string>
     <string name="close_search">Đóng tìm kiếm</string>
     <string name="clear_query">Xóa truy vấn</string>
     <string name="search_failed">Tìm kiếm không thành công</string>

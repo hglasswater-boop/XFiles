@@ -119,6 +119,11 @@
     <string name="app_tagline">오프라인 오픈 소스 파일 관리자. 네트워크와 원격 분석을 사용하지 않습니다.</string>
     <string name="source_code">소스 코드</string>
     <string name="search_files_hint">파일 검색(* 및 ? 와일드카드)</string>
+    <string name="search_match_substring">부분 일치</string>
+    <string name="search_match_prefix">앞부분 일치</string>
+    <string name="search_match_suffix">뒷부분 일치</string>
+    <string name="search_match_exact">완전 일치</string>
+    <string name="search_match_mode">일치 조건: %1$s</string>
     <string name="close_search">검색 닫기</string>
     <string name="clear_query">쿼리 지우기</string>
     <string name="search_failed">검색 실패</string>
