@@ -119,6 +119,11 @@
     <string name="app_tagline">Gestionnaire de fichiers open source hors ligne. Pas de réseau, pas de télémétrie.</string>
     <string name="source_code">Code source</string>
     <string name="search_files_hint">Rechercher des fichiers (caractères génériques * et ?)</string>
+    <string name="search_match_substring">Contient</string>
+    <string name="search_match_prefix">Commence par</string>
+    <string name="search_match_suffix">Se termine par</string>
+    <string name="search_match_exact">Correspondance exacte</string>
+    <string name="search_match_mode">Correspondance : %1$s</string>
     <string name="close_search">Fermer la recherche</string>
     <string name="clear_query">Effacer la requête</string>
     <string name="search_failed">La recherche a échoué</string>

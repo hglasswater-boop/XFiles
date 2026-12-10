@@ -119,6 +119,11 @@
     <string name="app_tagline">オフラインで使えるオープンソースのファイルマネージャー。ネットワークもテレメトリもありません。</string>
     <string name="source_code">ソースコード</string>
     <string name="search_files_hint">ファイルを検索（* と ? のワイルドカードに対応）</string>
+    <string name="search_match_substring">部分一致</string>
+    <string name="search_match_prefix">前方一致</string>
+    <string name="search_match_suffix">後方一致</string>
+    <string name="search_match_exact">完全一致</string>
+    <string name="search_match_mode">一致条件：%1$s</string>
     <string name="close_search">検索を閉じる</string>
     <string name="clear_query">検索語をクリア</string>
     <string name="search_failed">検索に失敗しました</string>

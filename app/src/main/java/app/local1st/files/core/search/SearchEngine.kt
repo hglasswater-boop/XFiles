@@ -13,7 +13,11 @@ data class SearchHit(
 interface SearchEngine {
     /**
      * Emits hits as they are found. Cancellation of the collecting coroutine stops the walk.
-     * [query] is matched case-insensitively as a substring; '*' and '?' wildcards supported.
+     * [query] is matched case-insensitively using [mode]. Substring mode supports legacy wildcards.
      */
-    fun search(root: XEntry, query: String): Flow<SearchHit>
+    fun search(
+        root: XEntry,
+        query: String,
+        mode: FilenameMatchMode = FilenameMatchMode.SUBSTRING,
+    ): Flow<SearchHit>
 }

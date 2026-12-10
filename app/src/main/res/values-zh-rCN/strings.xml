@@ -119,6 +119,11 @@
     <string name="app_tagline">离线开源文件管理器。无网络，无遥测。</string>
     <string name="source_code">源代码</string>
     <string name="search_files_hint">搜索文件（支持 * 和 ? 通配符）</string>
+    <string name="search_match_substring">部分匹配</string>
+    <string name="search_match_prefix">前缀匹配</string>
+    <string name="search_match_suffix">后缀匹配</string>
+    <string name="search_match_exact">完全匹配</string>
+    <string name="search_match_mode">匹配方式：%1$s</string>
     <string name="close_search">关闭搜索</string>
     <string name="clear_query">清除查询</string>
     <string name="search_failed">搜索失败</string>

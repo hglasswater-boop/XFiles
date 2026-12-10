@@ -119,6 +119,11 @@
     <string name="app_tagline">Menedżer plików działający offline i oparty na otwartym kodzie. Bez sieci i telemetrii.</string>
     <string name="source_code">Kod źródłowy</string>
     <string name="search_files_hint">Szukaj plików (symbole wieloznaczne * i ?)</string>
+    <string name="search_match_substring">Zawiera</string>
+    <string name="search_match_prefix">Zaczyna się od</string>
+    <string name="search_match_suffix">Kończy się na</string>
+    <string name="search_match_exact">Dokładne dopasowanie</string>
+    <string name="search_match_mode">Dopasowanie: %1$s</string>
     <string name="close_search">Zamknij wyszukiwanie</string>
     <string name="clear_query">Wyczyść zapytanie</string>
     <string name="search_failed">Wyszukiwanie nie powiodło się</string>

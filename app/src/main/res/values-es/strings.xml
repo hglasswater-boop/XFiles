@@ -119,6 +119,11 @@
     <string name="app_tagline">Gestor de archivos sin conexión y de código abierto. Sin red ni telemetría.</string>
     <string name="source_code">Código fuente</string>
     <string name="search_files_hint">Buscar archivos (comodines * y ?)</string>
+    <string name="search_match_substring">Contiene</string>
+    <string name="search_match_prefix">Empieza por</string>
+    <string name="search_match_suffix">Termina en</string>
+    <string name="search_match_exact">Coincidencia exacta</string>
+    <string name="search_match_mode">Coincidencia: %1$s</string>
     <string name="close_search">Cerrar búsqueda</string>
     <string name="clear_query">Borrar consulta</string>
     <string name="search_failed">Error de búsqueda</string>

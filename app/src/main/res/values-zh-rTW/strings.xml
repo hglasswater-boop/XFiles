@@ -119,6 +119,11 @@
     <string name="app_tagline">離線、開放原始碼的檔案管理器。不使用網路，不收集遙測資料。</string>
     <string name="source_code">原始碼</string>
     <string name="search_files_hint">搜尋檔案（支援 * 和 ? 萬用字元）</string>
+    <string name="search_match_substring">部分比對</string>
+    <string name="search_match_prefix">前綴比對</string>
+    <string name="search_match_suffix">後綴比對</string>
+    <string name="search_match_exact">完全比對</string>
+    <string name="search_match_mode">比對方式：%1$s</string>
     <string name="close_search">關閉搜尋</string>
     <string name="clear_query">清除搜尋內容</string>
     <string name="search_failed">搜尋失敗</string>

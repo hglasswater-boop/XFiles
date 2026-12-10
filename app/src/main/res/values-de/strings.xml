@@ -119,6 +119,11 @@
     <string name="app_tagline">Offline-Open-Source-Dateimanager. Kein Netzwerk, keine Telemetrie.</string>
     <string name="source_code">Quellcode</string>
     <string name="search_files_hint">Dateien durchsuchen (* und ? Platzhalter)</string>
+    <string name="search_match_substring">Enthält</string>
+    <string name="search_match_prefix">Beginnt mit</string>
+    <string name="search_match_suffix">Endet mit</string>
+    <string name="search_match_exact">Exakte Übereinstimmung</string>
+    <string name="search_match_mode">Übereinstimmung: %1$s</string>
     <string name="close_search">Suche schließen</string>
     <string name="clear_query">Suchanfrage löschen</string>
     <string name="search_failed">Die Suche ist fehlgeschlagen</string>

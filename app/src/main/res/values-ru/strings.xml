@@ -119,6 +119,11 @@
     <string name="app_tagline">Автономный файловый менеджер с открытым исходным кодом. Нет сети, нет телеметрии.</string>
     <string name="source_code">Исходный код</string>
     <string name="search_files_hint">Поиск файлов (подстановочные знаки * и ?)</string>
+    <string name="search_match_substring">Содержит</string>
+    <string name="search_match_prefix">Начинается с</string>
+    <string name="search_match_suffix">Заканчивается на</string>
+    <string name="search_match_exact">Точное совпадение</string>
+    <string name="search_match_mode">Совпадение: %1$s</string>
     <string name="close_search">Закрыть поиск</string>
     <string name="clear_query">Очистить запрос</string>
     <string name="search_failed">Поиск не удался</string>

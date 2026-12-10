@@ -119,6 +119,11 @@
     <string name="app_tagline">File manager offline e open source. Nessuna rete, nessuna telemetria.</string>
     <string name="source_code">Codice sorgente</string>
     <string name="search_files_hint">Cerca file (caratteri jolly * e ?)</string>
+    <string name="search_match_substring">Contiene</string>
+    <string name="search_match_prefix">Inizia con</string>
+    <string name="search_match_suffix">Termina con</string>
+    <string name="search_match_exact">Corrispondenza esatta</string>
+    <string name="search_match_mode">Corrispondenza: %1$s</string>
     <string name="close_search">Chiudi la ricerca</string>
     <string name="clear_query">Cancella ricerca</string>
     <string name="search_failed">Ricerca fallita</string>

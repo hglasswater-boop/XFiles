@@ -25,12 +25,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +69,7 @@ import app.local1st.files.core.media.formatVideoDuration
 import app.local1st.files.core.prefs.BrowserDisplayConfig
 import app.local1st.files.core.prefs.BrowserDisplaySettings
 import app.local1st.files.core.prefs.SearchHistorySettings
+import app.local1st.files.core.search.FilenameMatchMode
 import app.local1st.files.core.search.FilenameSearchQuery
 import app.local1st.files.core.search.SearchHit
 import app.local1st.files.core.thumb.RemoteFile
@@ -112,6 +116,7 @@ fun SearchScreen(
 
     // Navigation 3 retains saveable entry state while another destination is on top.
     var query by rememberSaveable { mutableStateOf("") }
+    var matchMode by rememberSaveable { mutableStateOf(FilenameMatchMode.SUBSTRING) }
     val results = remember { mutableStateListOf<SearchHit>() }
     var phase by remember { mutableStateOf(SearchPhase.IDLE) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -128,19 +133,19 @@ fun SearchScreen(
     }
 
     LaunchedEffect(r.id) {
-        snapshotFlow { query.trim() }
+        snapshotFlow { query.trim() to matchMode }
             .debounce(DEBOUNCE_MS)
-            .collectLatest { q ->
+            .collectLatest { (q, mode) ->
                 results.clear()
                 error = null
-                if (!FilenameSearchQuery.isSearchable(q)) {
+                if (!FilenameSearchQuery.isSearchable(q, mode)) {
                     phase = SearchPhase.IDLE
                     return@collectLatest
                 }
                 historyVisible = false
                 phase = SearchPhase.SEARCHING
                 try {
-                    Graph.searchEngine.search(r, q)
+                    Graph.searchEngine.search(r, q, mode)
                         .flowOn(Dispatchers.IO)
                         .collect { results.add(it) }
                     SearchHistorySettings.add(Graph.appContext, q)
@@ -173,7 +178,12 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(focusRequester)
                     .onFocusChanged { historyVisible = it.isFocused },
-                placeholder = { Text(stringResource(R.string.search_files_hint)) },
+                placeholder = {
+                    Text(stringResource(
+                        if (matchMode == FilenameMatchMode.SUBSTRING) R.string.search_files_hint
+                        else R.string.start_search,
+                    ))
+                },
                 leadingIcon = {
                     TooltipIconButton(
                         stringResource(R.string.close_search),
@@ -202,6 +212,12 @@ fun SearchScreen(
                         keyboard?.hide()
                     },
                 ),
+            )
+
+            SearchMatchSelector(
+                mode = matchMode,
+                onModeChange = { matchMode = it },
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
 
             if (historyVisible && historySuggestions.isNotEmpty()) {
@@ -316,6 +332,44 @@ fun SearchScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SearchMatchSelector(
+    mode: FilenameMatchMode,
+    onModeChange: (FilenameMatchMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        TextButton(onClick = { expanded = true }) {
+            Text(stringResource(R.string.search_match_mode, stringResource(mode.labelRes())))
+            Text(" ▾")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            FilenameMatchMode.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(option.labelRes()),
+                            fontWeight = if (option == mode) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onModeChange(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun FilenameMatchMode.labelRes(): Int = when (this) {
+    FilenameMatchMode.SUBSTRING -> R.string.search_match_substring
+    FilenameMatchMode.PREFIX -> R.string.search_match_prefix
+    FilenameMatchMode.SUFFIX -> R.string.search_match_suffix
+    FilenameMatchMode.EXACT -> R.string.search_match_exact
 }
 
 @Composable

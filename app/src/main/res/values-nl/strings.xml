@@ -119,6 +119,11 @@
     <string name="app_tagline">Offline opensource-bestandsbeheerder. Geen netwerk, geen telemetrie.</string>
     <string name="source_code">Broncode</string>
     <string name="search_files_hint">Bestanden zoeken (* en ? jokertekens)</string>
+    <string name="search_match_substring">Bevat</string>
+    <string name="search_match_prefix">Begint met</string>
+    <string name="search_match_suffix">Eindigt op</string>
+    <string name="search_match_exact">Exacte overeenkomst</string>
+    <string name="search_match_mode">Overeenkomst: %1$s</string>
     <string name="close_search">Zoekopdracht sluiten</string>
     <string name="clear_query">Zoekopdracht wissen</string>
     <string name="search_failed">Zoeken mislukt</string>
