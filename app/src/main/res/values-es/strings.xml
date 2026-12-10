@@ -9,6 +9,7 @@
     <string name="rename">Cambiar nombre</string>
     <string name="save">Guardar</string>
     <string name="copy">Copiar</string>
+    <string name="copy_location">Copiar ubicación</string>
     <string name="move">Mover</string>
     <string name="share">Compartir</string>
     <string name="settings">Ajustes</string>

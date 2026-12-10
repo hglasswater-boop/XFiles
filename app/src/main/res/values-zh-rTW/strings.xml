@@ -9,6 +9,7 @@
     <string name="rename">重新命名</string>
     <string name="save">儲存</string>
     <string name="copy">複製</string>
+    <string name="copy_location">複製位置</string>
     <string name="move">移動</string>
     <string name="share">分享</string>
     <string name="settings">設定</string>

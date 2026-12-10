@@ -9,6 +9,7 @@
     <string name="rename">Ganti nama</string>
     <string name="save">Simpan</string>
     <string name="copy">Salin</string>
+    <string name="copy_location">Salin lokasi</string>
     <string name="move">Pindah</string>
     <string name="share">Bagikan</string>
     <string name="settings">Pengaturan</string>

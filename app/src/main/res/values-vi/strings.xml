@@ -9,6 +9,7 @@
     <string name="rename">Đổi tên</string>
     <string name="save">Lưu</string>
     <string name="copy">Sao chép</string>
+    <string name="copy_location">Sao chép vị trí</string>
     <string name="move">Di chuyển</string>
     <string name="share">Chia sẻ</string>
     <string name="settings">Cài đặt</string>

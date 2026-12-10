@@ -83,3 +83,9 @@ This keeps tree counts fresh without adding recursive scans or broad refreshes t
 - Delete and Share target only the settled image, and are disabled while paging or deleting. Recheck the settled entry before dispatch. Read-only entries cannot be deleted (hide Delete as before); Share follows existing external-read eligibility. Share invokes the existing Android share flow without closing the preview.
 - Delete retains confirmation and next/previous auto-advance behavior of #308/#310. Cast continues to use the settled image and the existing session lifecycle; moving its route button does not introduce another controller or disconnect the receiver.
 - Keep the bar within navigation insets in portrait and landscape. Regression coverage verifies that only the requested preview file actions are shown, browser actions remain unchanged, disabled/read-only behavior and the shared deletion confirmation. Device validation covers the actual Cast button, local/SMB files and auto-advance.
+
+## File details location copy (Issue #323)
+
+The shared file details dialog used by the browser and video player shows a copy icon at the trailing edge of the Location row. One tap copies the complete displayed location value (without the localized label) to the Android text clipboard. Local and SMB entries retain their existing display-path resolution; never add credentials or shorten the copied value. The other details remain selectable, and copying neither dismisses the dialog nor triggers a file operation. The icon has a localized accessibility description and a standard touch target.
+
+Regression coverage: tap the location icon for a local path and a long SMB path containing spaces and Japanese characters, and verify that the clipboard contains the exact path, not the label. Physical-device verification remains necessary.

@@ -9,6 +9,7 @@
     <string name="rename">이름 바꾸기</string>
     <string name="save">저장</string>
     <string name="copy">복사</string>
+    <string name="copy_location">위치 복사</string>
     <string name="move">이동</string>
     <string name="share">공유</string>
     <string name="settings">설정</string>
