@@ -9,6 +9,7 @@
     <string name="rename">إعادة تسمية</string>
     <string name="save">حفظ</string>
     <string name="copy">نسخ</string>
+    <string name="copy_location">نسخ الموقع</string>
     <string name="move">نقل</string>
     <string name="share">مشاركة</string>
     <string name="settings">الإعدادات</string>

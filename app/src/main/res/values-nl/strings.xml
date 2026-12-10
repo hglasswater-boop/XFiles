@@ -9,6 +9,7 @@
     <string name="rename">Hernoemen</string>
     <string name="save">Opslaan</string>
     <string name="copy">Kopiëren</string>
+    <string name="copy_location">Locatie kopiëren</string>
     <string name="move">Verplaatsen</string>
     <string name="share">Delen</string>
     <string name="settings">Instellingen</string>

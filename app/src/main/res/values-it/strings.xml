@@ -9,6 +9,7 @@
     <string name="rename">Rinomina</string>
     <string name="save">Salva</string>
     <string name="copy">Copia</string>
+    <string name="copy_location">Copia percorso</string>
     <string name="move">Sposta</string>
     <string name="share">Condividi</string>
     <string name="settings">Impostazioni</string>

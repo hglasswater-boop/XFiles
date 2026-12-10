@@ -9,6 +9,7 @@
     <string name="rename">Переименовать</string>
     <string name="save">Сохранить</string>
     <string name="copy">Копировать</string>
+    <string name="copy_location">Копировать путь</string>
     <string name="move">Переместить</string>
     <string name="share">Поделиться</string>
     <string name="settings">Настройки</string>

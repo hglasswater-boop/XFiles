@@ -9,6 +9,7 @@
     <string name="rename">नाम बदलें</string>
     <string name="save">सहेजें</string>
     <string name="copy">प्रतिलिपि</string>
+    <string name="copy_location">स्थान कॉपी करें</string>
     <string name="move">स्थानांतरित करें</string>
     <string name="share">साझा करें</string>
     <string name="settings">सेटिंग्स</string>

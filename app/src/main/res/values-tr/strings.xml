@@ -9,6 +9,7 @@
     <string name="rename">Yeniden adlandır</string>
     <string name="save">Kaydet</string>
     <string name="copy">Kopyala</string>
+    <string name="copy_location">Konumu kopyala</string>
     <string name="move">Taşı</string>
     <string name="share">Paylaş</string>
     <string name="settings">Ayarlar</string>
