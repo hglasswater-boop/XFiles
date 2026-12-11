@@ -253,4 +253,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">스토리보드 숨기기</string>
     <string name="player_show_storyboard">스토리보드 표시</string>
+    <string name="copy_image_to_clipboard">이미지를 클립보드에 복사</string>
+    <string name="image_clipboard_failed">이미지를 클립보드에 복사하지 못했습니다</string>
 </resources>

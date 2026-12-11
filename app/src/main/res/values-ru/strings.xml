@@ -255,4 +255,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Скрыть раскадровку</string>
     <string name="player_show_storyboard">Показать раскадровку</string>
+    <string name="copy_image_to_clipboard">Копировать изображение в буфер обмена</string>
+    <string name="image_clipboard_failed">Не удалось скопировать изображение в буфер обмена</string>
 </resources>

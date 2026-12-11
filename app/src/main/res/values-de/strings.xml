@@ -253,4 +253,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Storyboard ausblenden</string>
     <string name="player_show_storyboard">Storyboard anzeigen</string>
+    <string name="copy_image_to_clipboard">Bild in die Zwischenablage kopieren</string>
+    <string name="image_clipboard_failed">Bild konnte nicht in die Zwischenablage kopiert werden</string>
 </resources>

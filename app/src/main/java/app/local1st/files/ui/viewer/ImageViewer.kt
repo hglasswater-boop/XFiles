@@ -267,6 +267,10 @@ private fun ImageViewerPages(
                                 vm.shareSelection(listOf(target))
                             }
                         },
+                        canCopyImage = IntentUtils.canCopyImage(target),
+                        onCopyImage = {
+                            if (isCurrentTarget()) vm.copyImageToClipboard(target)
+                        },
                         castButton = { EditionImageCastButton() },
                     )
                 })

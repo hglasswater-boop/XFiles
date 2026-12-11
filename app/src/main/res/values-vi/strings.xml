@@ -253,4 +253,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Ẩn bảng phân cảnh</string>
     <string name="player_show_storyboard">Hiện bảng phân cảnh</string>
+    <string name="copy_image_to_clipboard">Sao chép hình ảnh vào bộ nhớ tạm</string>
+    <string name="image_clipboard_failed">Không thể sao chép hình ảnh vào bộ nhớ tạm</string>
 </resources>

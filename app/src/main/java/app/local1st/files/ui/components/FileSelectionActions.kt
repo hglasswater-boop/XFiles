@@ -44,11 +44,20 @@ internal fun ImagePreviewActions(
     canShare: Boolean,
     onDelete: () -> Unit,
     onShare: () -> Unit,
+    canCopyImage: Boolean,
+    onCopyImage: () -> Unit,
     castButton: @Composable () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (canDelete) DeleteActionButton(enabled, onDelete)
         ShareActionButton(enabled, canShare, onShare)
+        TooltipIconButton(
+            label = stringResource(R.string.copy_image_to_clipboard),
+            icon = Icons.Outlined.ContentCopy,
+            modifier = Modifier.testTag("preview-clipboard-copy"),
+            enabled = enabled && canCopyImage,
+            onClick = onCopyImage,
+        )
         castButton()
     }
 }

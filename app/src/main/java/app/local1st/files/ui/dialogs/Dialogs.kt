@@ -499,6 +499,12 @@ private fun EntryMenuContent(
                     vm.shareSelection(listOf(entry))
                     dismiss()
                 }
+                if (IntentUtils.canCopyImage(entry)) {
+                    MenuItem(stringResource(R.string.copy_image_to_clipboard)) {
+                        vm.copyImageToClipboard(entry)
+                        dismiss()
+                    }
+                }
             }
 
             MenuItem(stringResource(R.string.copy_to)) {
@@ -606,6 +612,7 @@ private fun contextMenuOrderKey(label: String): String? = when (label) {
     stringResource(R.string.add_to_favorites), stringResource(R.string.remove_from_favorites) -> ContextMenuOrderSettings.FAVORITE
     stringResource(R.string.open_with) -> ContextMenuOrderSettings.OPEN_WITH
     stringResource(R.string.share) -> ContextMenuOrderSettings.SHARE
+    stringResource(R.string.copy_image_to_clipboard) -> ContextMenuOrderSettings.COPY_IMAGE
     stringResource(R.string.copy_to) -> ContextMenuOrderSettings.COPY_TO
     stringResource(R.string.move_to) -> ContextMenuOrderSettings.MOVE_TO
     stringResource(R.string.zip) -> ContextMenuOrderSettings.ZIP

@@ -282,4 +282,6 @@
     <string name="smb_backend_folder_size">フォルダ容量</string>
     <string name="smb_backend_not_run">未実行</string>
     <string name="smb_backend_result">%1$s · %2$s</string>
+    <string name="copy_image_to_clipboard">画像をクリップボードにコピー</string>
+    <string name="image_clipboard_failed">画像をクリップボードにコピーできませんでした</string>
 </resources>

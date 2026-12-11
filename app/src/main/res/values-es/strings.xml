@@ -253,4 +253,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Ocultar storyboard</string>
     <string name="player_show_storyboard">Mostrar storyboard</string>
+    <string name="copy_image_to_clipboard">Copiar imagen al portapapeles</string>
+    <string name="image_clipboard_failed">No se pudo copiar la imagen al portapapeles</string>
 </resources>

@@ -42,9 +42,10 @@ class ImageDeleteShortcutTest {
     private val entry = XEntry("file:///tmp/second.jpg", "second.jpg", false)
 
     @Test
-    fun previewShowsOnlyDeleteShareAndCast() {
+    fun previewShowsDeleteShareClipboardAndCast() {
         var deleted = 0
         var shared = 0
+        var copied = 0
         var cast = 0
         compose.setContent {
             MaterialTheme {
@@ -54,6 +55,8 @@ class ImageDeleteShortcutTest {
                     canShare = true,
                     onDelete = { deleted++ },
                     onShare = { shared++ },
+                    canCopyImage = true,
+                    onCopyImage = { copied++ },
                     castButton = {
                         TextButton(onClick = { cast++ }, modifier = Modifier.testTag("preview-cast")) {
                             Text("Cast")
@@ -67,10 +70,12 @@ class ImageDeleteShortcutTest {
         }
         compose.onNodeWithTag("file-action-delete").performClick()
         compose.onNodeWithTag("file-action-share").performClick()
+        compose.onNodeWithTag("preview-clipboard-copy").performClick()
         compose.onNodeWithTag("preview-cast").performClick()
         compose.runOnIdle {
             assertEquals(1, deleted)
             assertEquals(1, shared)
+            assertEquals(1, copied)
             assertEquals(1, cast)
         }
     }
@@ -92,6 +97,8 @@ class ImageDeleteShortcutTest {
                             canShare = true,
                             onDelete = {},
                             onShare = {},
+                            canCopyImage = true,
+                            onCopyImage = {},
                             castButton = {
                                 TextButton(onClick = {}, modifier = Modifier.testTag("preview-cast")) {
                                     Text("Cast")
@@ -111,7 +118,7 @@ class ImageDeleteShortcutTest {
             }
         }
         val result = compose.onNodeWithTag("delete-result").fetchSemanticsNode().boundsInRoot
-        listOf("file-action-delete", "file-action-share", "preview-cast").forEach { tag ->
+        listOf("file-action-delete", "file-action-share", "preview-clipboard-copy", "preview-cast").forEach { tag ->
             val button = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
             assertTrue("$tag must be entirely above the result message", button.bottom <= result.top)
         }
@@ -121,22 +128,24 @@ class ImageDeleteShortcutTest {
     fun readOnlyImageHasNoDeleteShortcut() {
         compose.setContent {
             MaterialTheme {
-                ImagePreviewActions(true, false, false, {}, {}, {})
+                ImagePreviewActions(true, false, false, {}, {}, false, {}, {})
             }
         }
         compose.onNodeWithTag("file-action-delete").assertDoesNotExist()
         compose.onNodeWithTag("file-action-share").assertIsNotEnabled()
+        compose.onNodeWithTag("preview-clipboard-copy").assertIsNotEnabled()
     }
 
     @Test
     fun fileActionsAreDisabledDuringPagingOrPendingOperation() {
         compose.setContent {
             MaterialTheme {
-                ImagePreviewActions(false, true, true, {}, {}, {})
+                ImagePreviewActions(false, true, true, {}, {}, true, {}, {})
             }
         }
         compose.onNodeWithTag("file-action-delete").assertIsNotEnabled()
         compose.onNodeWithTag("file-action-share").assertIsNotEnabled()
+        compose.onNodeWithTag("preview-clipboard-copy").assertIsNotEnabled()
     }
 
     @Test
