@@ -1,6 +1,7 @@
 package app.local1st.files.core.prefs
 
 import android.content.Context
+import app.local1st.files.core.fs.XEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -71,4 +72,18 @@ class FolderSortRepo(context: Context) {
         const val KEY_SORTS = "sorts"
         const val MAX_FOLDER_SORTS = 512
     }
+}
+
+/** Common ordering for browser listings and Cast sibling-folder traversal. */
+internal fun sortFolderEntries(entries: List<XEntry>, sort: FolderSortSpec): List<XEntry> {
+    val byName = compareBy(String.CASE_INSENSITIVE_ORDER) { e: XEntry -> e.name }
+    var cmp: Comparator<XEntry> = when (sort.by) {
+        SortBy.NAME -> byName
+        SortBy.SIZE -> compareBy<XEntry> { it.size }.then(byName)
+        SortBy.DATE -> compareBy<XEntry> { it.mtime }.then(byName)
+        SortBy.TYPE -> compareBy<XEntry> { it.extension }.then(byName)
+    }
+    if (sort.descending) cmp = cmp.reversed()
+    if (sort.dirsFirst) cmp = compareByDescending<XEntry> { it.isDir }.then(cmp)
+    return entries.sortedWith(cmp)
 }

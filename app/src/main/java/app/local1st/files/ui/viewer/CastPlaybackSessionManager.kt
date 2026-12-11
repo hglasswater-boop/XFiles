@@ -24,7 +24,13 @@ import app.local1st.files.core.cast.CastPlaybackNotificationState
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.prefs.VideoResumeStore
 import app.local1st.files.core.prefs.resolveVideoPlaybackStartPosition
+import app.local1st.files.di.Graph
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -182,6 +188,7 @@ internal object CastPlaybackSessionManager {
     private var viewerOwner: Any? = null
     private var serviceContext: Context? = null
     private var keepAliveRunning = false
+    private var boundaryLookup: Job? = null
 
     private val _activePlayback = MutableStateFlow<ActiveCastPlayback?>(null)
     val activePlayback = _activePlayback.asStateFlow()
@@ -190,7 +197,15 @@ internal object CastPlaybackSessionManager {
     val autoAdvanceMode = _autoAdvanceMode.asStateFlow()
 
     fun setAutoAdvanceMode(mode: CastAutoAdvanceMode) {
-        _autoAdvanceMode.value = mode
+        synchronized(lock) {
+            if (_autoAdvanceMode.value != mode) cancelBoundaryLookup()
+            _autoAdvanceMode.value = mode
+        }
+    }
+
+    private fun cancelBoundaryLookup() {
+        boundaryLookup?.cancel()
+        boundaryLookup = null
     }
 
     private val openControlRequestChannel = Channel<Unit>(Channel.CONFLATED)
@@ -220,26 +235,31 @@ internal object CastPlaybackSessionManager {
             val targetMediaId = startEntry?.id
             if (targetMediaId != null) {
                 val reportedRemoteMediaId = existing.remotePlayer.currentMediaItem?.mediaId
+                // Reopening the live controls (including during a boundary lookup or handoff)
+                // is not an explicit media selection and must not restart the receiver.
+                if (!changedFolder && requestedStartMs == null &&
+                    existing.handoffTracker.presentationMediaId(true, reportedRemoteMediaId) == targetMediaId
+                ) {
+                    viewerSession = existing
+                    this.viewerOwner = viewerOwner
+                    publishRemoteStateLocked(existing)
+                    updateKeepAliveLocked()
+                    return@synchronized existing
+                }
+                cancelBoundaryLookup()
                 // Mark the new selection before replacing the inactive local playlist. Any Cast
                 // callbacks triggered during replacement must not reselect the old folder.
                 existing.handoffTracker.beginRemoteHandoff(targetMediaId)
                 if (changedFolder) {
                     // Keep the Cast player/receiver and HTTP listener alive. An active receiver
                     // may still fetch ranges from the previous folder while the new item loads.
-                    existing.relay.register(entries)
-                    existing.originalMediaItems.putAll(mediaItems.associateBy(MediaItem::mediaId))
-                    existing.playlist.replace(entries, mediaItems)
-                    existing.localPlayer.setMediaItems(
-                        mediaItems,
-                        resolvedStartIndex,
-                        initialStartMs ?: C.TIME_UNSET,
-                    )
+                    replaceFolderPlaylist(existing, entries, mediaItems, resolvedStartIndex, initialStartMs)
                 }
                 existing.handoffTracker.observe(
                     isRemote = true,
                     reportedMediaId = reportedRemoteMediaId,
                 )
-                prewarmCastWindow(existing.relay, existing.entries, resolvedStartIndex)
+                if (!changedFolder) prewarmCastWindow(existing.relay, existing.entries, resolvedStartIndex)
 
                 if (changedFolder) {
                     selectRemoteMedia(
@@ -276,6 +296,7 @@ internal object CastPlaybackSessionManager {
             return@synchronized existing
         }
 
+        cancelBoundaryLookup()
         val appContext = context.applicationContext
         val playlistState = CastPlaylistState(entries, mediaItems)
         val originalMediaItems = ConcurrentHashMap(mediaItems.associateBy(MediaItem::mediaId))
@@ -312,6 +333,7 @@ internal object CastPlaybackSessionManager {
             playlist = playlistState,
             handoffTracker = handoffTracker,
             onRemoteSelection = { mediaItemIndex, positionMs ->
+                cancelBoundaryLookup()
                 selectRemoteMedia(
                     castPlayer = castPlayer,
                     handoffTracker = handoffTracker,
@@ -397,6 +419,7 @@ internal object CastPlaybackSessionManager {
                             reportedMediaId = created.remotePlayer.currentMediaItem?.mediaId,
                         )
                     } else if (!remoteNow) {
+                        cancelBoundaryLookup()
                         created.handoffTracker.noteLocalMedia(created.castPlayer.currentMediaItem?.mediaId)
                     }
                     remotePreviously = remoteNow
@@ -511,6 +534,24 @@ internal object CastPlaybackSessionManager {
         }
     }
 
+    fun isViewerOwner(session: Session, owner: Any): Boolean = synchronized(lock) {
+        viewerSession === session && isCurrentCastViewerOwner(viewerOwner, owner)
+    }
+
+    private fun replaceFolderPlaylist(
+        session: Session,
+        entries: List<XEntry>,
+        items: List<MediaItem>,
+        index: Int,
+        positionMs: Long?,
+    ) {
+        session.relay.register(entries)
+        session.originalMediaItems.putAll(items.associateBy(MediaItem::mediaId))
+        session.playlist.replace(entries, items)
+        session.localPlayer.setMediaItems(items, index, positionMs ?: C.TIME_UNSET)
+        prewarmCastWindow(session.relay, entries, index)
+    }
+
     private fun selectRemoteMedia(
         castPlayer: CastPlayer,
         handoffTracker: CastHandoffTracker,
@@ -534,6 +575,13 @@ internal object CastPlaybackSessionManager {
     }
 
     private fun maybeAutoAdvanceLocked(session: Session) {
+        val naturallyEnded = isRemote(session) &&
+            !session.handoffTracker.isPending &&
+            session.castPlayer.playerError == null &&
+            session.remotePlayer.playerError == null &&
+            (session.remotePlayer.playbackState == Player.STATE_ENDED ||
+                (session.remotePlayer.playbackState == Player.STATE_IDLE && receiverReportsFinishedIdle()))
+        if (!naturallyEnded) cancelBoundaryLookup()
         val selectedMediaId = session.handoffTracker.presentationMediaId(
             isRemote = true,
             reportedMediaId = session.remotePlayer.currentMediaItem?.mediaId,
@@ -549,6 +597,10 @@ internal object CastPlaybackSessionManager {
             isRemote = isRemote(session),
             receiverFinished = session.remotePlayer.playbackState == Player.STATE_IDLE &&
                 receiverReportsFinishedIdle(),
+            onBoundary = { mode ->
+                session.entries.firstOrNull { it.id == selectedMediaId }
+                    ?.let { lookupSiblingFolder(session, it, mode) }
+            },
         ) ?: return
         selectRemoteMedia(
             castPlayer = session.castPlayer,
@@ -559,6 +611,46 @@ internal object CastPlaybackSessionManager {
             mediaItemIndex = nextIndex,
             positionMs = null,
         )
+    }
+
+    private fun lookupSiblingFolder(session: Session, current: XEntry, mode: CastAutoAdvanceMode) {
+        if (!isVideoEntry(current)) return
+        cancelBoundaryLookup()
+        boundaryLookup = Graph.appScope.launch(Dispatchers.Main) {
+            val entries = try {
+                withContext(Dispatchers.IO) { resolveCastSiblingFolder(current, mode) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.util.Log.w("XFilesCast", "Unable to resolve adjacent video folder")
+                null
+            } ?: return@launch
+            synchronized(lock) {
+                if (activeSession !== session || !isRemote(session) ||
+                    _autoAdvanceMode.value != mode || session.handoffTracker.isPending ||
+                    session.castPlayer.playerError != null || session.remotePlayer.playerError != null ||
+                    session.handoffTracker.presentationMediaId(true, session.remotePlayer.currentMediaItem?.mediaId) != current.id ||
+                    (session.remotePlayer.playbackState != Player.STATE_ENDED &&
+                        !(session.remotePlayer.playbackState == Player.STATE_IDLE && receiverReportsFinishedIdle()))
+                ) return@synchronized
+                val items = entries.map(::buildViewerMediaItem)
+                val index = if (mode == CastAutoAdvanceMode.NEXT) 0 else entries.lastIndex
+                // No longer a pending lookup: callbacks during the handoff must not cancel it.
+                boundaryLookup = null
+                session.handoffTracker.beginRemoteHandoff(entries[index].id)
+                replaceFolderPlaylist(session, entries, items, index, null)
+                selectRemoteMedia(
+                    castPlayer = session.castPlayer,
+                    handoffTracker = session.handoffTracker,
+                    relay = session.relay,
+                    entries = entries,
+                    mediaItems = items,
+                    mediaItemIndex = index,
+                    positionMs = null,
+                )
+                publishRemoteStateLocked(session)
+            }
+        }
     }
 
     /** Cast reports finished as an IDLE reason on receivers that do not expose STATE_ENDED. */
@@ -631,6 +723,7 @@ internal object CastPlaybackSessionManager {
 
     private fun destroyLocked(session: Session) {
         if (activeSession === session) {
+            cancelBoundaryLookup()
             activeSession = null
             _activePlayback.value = null
         }

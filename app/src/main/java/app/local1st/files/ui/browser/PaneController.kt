@@ -4,6 +4,7 @@ import app.local1st.files.core.fs.EntryKind
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.fs.XId
 import app.local1st.files.core.prefs.FolderSortSpec
+import app.local1st.files.core.prefs.sortFolderEntries
 import app.local1st.files.core.prefs.SessionDirectory
 import app.local1st.files.core.prefs.SessionPane
 import app.local1st.files.core.prefs.SessionRenderNode
@@ -1405,16 +1406,6 @@ class PaneController(
         return out
     }
 
-    private fun sortEntries(entries: List<XEntry>, sort: SortSpec): List<XEntry> {
-        val byName = compareBy(String.CASE_INSENSITIVE_ORDER) { e: XEntry -> e.name }
-        var cmp: Comparator<XEntry> = when (sort.by) {
-            SortBy.NAME -> byName
-            SortBy.SIZE -> compareBy<XEntry> { it.size }.then(byName)
-            SortBy.DATE -> compareBy<XEntry> { it.mtime }.then(byName)
-            SortBy.TYPE -> compareBy<XEntry> { it.extension }.then(byName)
-        }
-        if (sort.descending) cmp = cmp.reversed()
-        if (sort.dirsFirst) cmp = compareByDescending<XEntry> { it.isDir }.then(cmp)
-        return entries.sortedWith(cmp)
-    }
+    private fun sortEntries(entries: List<XEntry>, sort: SortSpec): List<XEntry> =
+        sortFolderEntries(entries, FolderSortSpec(sort.by, sort.descending, sort.dirsFirst))
 }

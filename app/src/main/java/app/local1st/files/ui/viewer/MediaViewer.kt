@@ -127,24 +127,7 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
     val startIndex = remember(playable, entry.id) {
         playable.indexOfFirst { it.id == entry.id }.coerceAtLeast(0)
     }
-    val mediaItems = remember(playable) {
-        playable.map { item ->
-            MediaItem.Builder()
-                .setMediaId(item.id)
-                .setUri(checkNotNull(mediaUri(item)))
-                .setMimeType(castMimeType(item))
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(item.name)
-                        .setMediaType(
-                            if (isVideoEntry(item)) MediaMetadata.MEDIA_TYPE_MOVIE
-                            else MediaMetadata.MEDIA_TYPE_MUSIC,
-                        )
-                        .build(),
-                )
-                .build()
-        }
-    }
+    val mediaItems = remember(playable) { playable.map(::buildViewerMediaItem) }
     val viewerOwner = remember(entry.id, playable) { Any() }
     val castSession = remember(playable, mediaItems, startIndex, viewerOwner) {
         CastPlaybackSessionManager.acquire(
@@ -158,9 +141,10 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
     val localPlayer = castSession.localPlayer
     val player = castSession.player
     val autoAdvanceMode by CastPlaybackSessionManager.autoAdvanceMode.collectAsStateWithLifecycle()
+    val activeCastPlayback by CastPlaybackSessionManager.activePlayback.collectAsStateWithLifecycle()
 
     var currentIndex by remember(player, viewerOwner) {
-        mutableIntStateOf(player.currentMediaItemIndex.coerceIn(0, playable.lastIndex))
+        mutableIntStateOf(player.currentMediaItemIndex.coerceIn(0, castSession.entries.lastIndex))
     }
     var lastLocalIndex by remember(player, viewerOwner) { mutableIntStateOf(currentIndex) }
     var castHandoffTargetIndex by remember(player, viewerOwner) { mutableStateOf<Int?>(null) }
@@ -175,7 +159,8 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
     DisposableEffect(player, viewerOwner) {
         val listener = object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
-                val reportedIndex = p.currentMediaItemIndex.coerceIn(0, playable.lastIndex)
+                if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) return
+                val reportedIndex = p.currentMediaItemIndex.coerceIn(0, castSession.entries.lastIndex)
                 val isRemoteNow = p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
                 val handoffTarget = when {
                     isRemoteNow && !remotePlayback -> lastLocalIndex.also {
@@ -184,7 +169,7 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
                     isRemoteNow -> castHandoffTargetIndex
                     else -> null
                 }
-                val expectedMediaId = handoffTarget?.let { playable.getOrNull(it)?.id }
+                val expectedMediaId = handoffTarget?.let { castSession.entries.getOrNull(it)?.id }
                 val handoffPending = handoffTarget != null &&
                     expectedMediaId != null &&
                     p.currentMediaItem?.mediaId != expectedMediaId
@@ -202,24 +187,25 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
                 hasNext = p.hasNextMediaItem()
 
                 if (p.playbackState == Player.STATE_ENDED) {
-                    playable.getOrNull(p.currentMediaItemIndex)
+                    castSession.entries.getOrNull(p.currentMediaItemIndex)
                         ?.takeIf(::isVideoEntry)
                         ?.let { VideoResumeStore.clear(context, it.id) }
                 }
             }
 
             override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
+                if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) return
                 val isRemoteNow = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
                 if (isRemoteNow) {
-                    val targetIndex = lastLocalIndex.coerceIn(0, playable.lastIndex)
-                    val expectedMediaId = playable[targetIndex].id
+                    val targetIndex = lastLocalIndex.coerceIn(0, castSession.entries.lastIndex)
+                    val expectedMediaId = castSession.entries[targetIndex].id
                     castHandoffTargetIndex = targetIndex.takeIf {
                         player.currentMediaItem?.mediaId != expectedMediaId
                     }
                     currentIndex = targetIndex
                 } else {
                     castHandoffTargetIndex = null
-                    val reportedIndex = player.currentMediaItemIndex.coerceIn(0, playable.lastIndex)
+                    val reportedIndex = player.currentMediaItemIndex.coerceIn(0, castSession.entries.lastIndex)
                     currentIndex = reportedIndex
                     lastLocalIndex = reportedIndex
                     metadata = player.mediaMetadata
@@ -229,14 +215,18 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
         }
         player.addListener(listener)
         onDispose {
-            saveCurrentVideoResume(context, playable, player)
+            if (CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner)) {
+                saveCurrentVideoResume(context, castSession.entries, player)
+            }
             player.removeListener(listener)
             CastPlaybackSessionManager.releaseViewer(castSession, viewerOwner)
         }
     }
 
-    LaunchedEffect(player, currentIndex, viewerOwner) {
-        val resumeEntry = playable.getOrNull(currentIndex) ?: return@LaunchedEffect
+    val remoteEntry = activeCastPlayback?.entry?.takeIf { remotePlayback && it.id in castSession.entryIds }
+    val currentEntry = remoteEntry ?: castSession.entries[currentIndex.coerceIn(0, castSession.entries.lastIndex)]
+    LaunchedEffect(player, currentEntry.id, viewerOwner) {
+        val resumeEntry = currentEntry
         if (!isVideoEntry(resumeEntry) ||
             !isMatchingPlaybackMediaId(resumeEntry.id, player.currentMediaItem?.mediaId)
         ) return@LaunchedEffect
@@ -253,14 +243,13 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
 
         while (isActive) {
             delay(VIDEO_RESUME_SAVE_INTERVAL_MS)
-            if (player.currentMediaItemIndex != currentIndex ||
+            if (!CastPlaybackSessionManager.isViewerOwner(castSession, viewerOwner) ||
                 !isMatchingPlaybackMediaId(resumeEntry.id, player.currentMediaItem?.mediaId)
             ) break
             saveVideoResume(context, resumeEntry, player)
         }
     }
 
-    val currentEntry = playable[currentIndex.coerceIn(0, playable.lastIndex)]
     val isVideo = isVideoEntry(currentEntry)
     var detailsOpen by remember(currentEntry.id) { mutableStateOf(false) }
 
@@ -269,9 +258,9 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
             CastRemoteControls(
                 player = player,
                 entry = currentEntry,
-                playing = playing,
-                hasPrevious = hasPrevious,
-                hasNext = hasNext,
+                playing = activeCastPlayback?.playing ?: playing,
+                hasPrevious = activeCastPlayback?.hasPrevious ?: hasPrevious,
+                hasNext = activeCastPlayback?.hasNext ?: hasNext,
                 autoAdvanceMode = autoAdvanceMode,
                 onAutoAdvanceModeChange = CastPlaybackSessionManager::setAutoAdvanceMode,
                 onClose = onClose,
@@ -413,7 +402,7 @@ fun MediaViewer(entry: XEntry, playlist: List<XEntry>, onClose: () -> Unit) {
             metadata = metadata,
             playing = playing,
             trackNumber = currentIndex + 1,
-            trackCount = playable.size,
+            trackCount = castSession.entries.size,
             hasPrevious = hasPrevious,
             hasNext = hasNext,
             onClose = onClose,
@@ -543,15 +532,32 @@ private tailrec fun Context.findViewerActivity(): ComponentActivity? = when (thi
     else -> null
 }
 
-private fun mediaUri(entry: XEntry) = when {
+internal fun mediaUri(entry: XEntry) = when {
     entry.localPath != null -> File(entry.localPath).toUri()
     entry.scheme == "content" -> entry.id.toUri()
     entry.scheme == XId.SCHEME_SMB -> entry.id.toUri()
     else -> null
 }
 
-private fun isVideoEntry(entry: XEntry): Boolean =
+internal fun isVideoEntry(entry: XEntry): Boolean =
     FileTypes.categoryOf(entry.name, entry.mime) == FileCategory.VIDEO
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal fun buildViewerMediaItem(item: XEntry): MediaItem =
+    MediaItem.Builder()
+        .setMediaId(item.id)
+        .setUri(checkNotNull(mediaUri(item)))
+        .setMimeType(castMimeType(item))
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(item.name)
+                .setMediaType(
+                    if (isVideoEntry(item)) MediaMetadata.MEDIA_TYPE_MOVIE
+                    else MediaMetadata.MEDIA_TYPE_MUSIC,
+                )
+                .build(),
+        )
+        .build()
 
 private fun saveCurrentVideoResume(context: Context, playable: List<XEntry>, player: Player) {
     val currentEntry = playable.getOrNull(player.currentMediaItemIndex) ?: return

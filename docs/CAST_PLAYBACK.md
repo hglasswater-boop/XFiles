@@ -6,7 +6,7 @@ The mobile Cast controller presents the current folder's video playlist, but the
 receiver is given only **one media item at a time**. Jumping to another video replaces
 that receiver item. The local ExoPlayer retains the folder playlist for local playback.
 
-This document covers the remote player's item identity after its single item reaches
+This document covers automatic sibling-folder transitions, the remote player's item identity after its single item reaches
 the end, and the handoff from local to remote playback. Image Cast is documented
 separately in [IMAGE_CAST.md](IMAGE_CAST.md).
 
@@ -32,6 +32,26 @@ separately in [IMAGE_CAST.md](IMAGE_CAST.md).
   Local/SMB-to-Cast continuity must be verified on a real Cast receiver; an emulator
   cannot establish cross-device behavior.
 
+## Automatic sibling-folder playback (Issue #318)
+
+- Next/Previous first advances inside the current video playlist. At its boundary,
+  resolve the current video's parent and grandparent, and inspect sibling directories
+  in the grandparent's browser sort order (including folder-specific overrides and
+  hidden-entry settings). Within each candidate, use its own browser sort order.
+  Next selects the first video; Previous selects the last. Skip folders without
+  visible playable videos. Never descend recursively, cross a storage/share root,
+  or wrap around. Initially supported for file:// and smb:// video entries.
+- Resolve listings off the main thread and only at the boundary; do not enumerate
+  the entire share in advance. A listing error ends the attempt rather than silently
+  skipping an inaccessible folder. Off mode, audio, local playback, manual
+  Previous/Next and explicit manual folder selection retain their existing behavior.
+- A pending boundary lookup must not supersede explicit selection, a changed mode,
+  a disconnected/replaced session, or resumed playback. Duplicate finish events
+  must not start duplicate lookups.
+- Reuse the existing Cast session, relay and playlist replacement path. Register
+  sources before loading the new receiver item. The controller must follow the
+  active playlist and media identity even if its original viewer is still open.
+
 ## Selected-video identity
 
 - While Cast is active, the controller's selected video comes from the pending explicit
@@ -56,7 +76,8 @@ separately in [IMAGE_CAST.md](IMAGE_CAST.md).
   is the last receiver-confirmed media ID, not the local playlist's index or Cast's
   sometimes-empty receiver queue. The manager replaces the receiver's one media item
   with the immediately adjacent folder video via the existing explicit remote load.
-  At either folder boundary the current video remains selected and playback ends;
+  At a video folder boundary Next/Previous attempts the sibling-folder transition above.
+  If no eligible target exists the current video remains selected and playback ends;
   there is **no wraparound**.
 - Process a natural completion for a video **once** even if Cast sends duplicate
   terminal events from multiple listeners. After that video is deliberately replayed
@@ -111,11 +132,13 @@ separately in [IMAGE_CAST.md](IMAGE_CAST.md).
 11. Independent SMB HTTP range reads do not seek/cancel a shared backend handle and preserve the requested byte offset.
 12. Reusing a remote session with a different folder updates its playlist without rebuilding the player, remaps index/identity, and supports explicit handoff to the new folder.
 13. Old remote HTTP source tokens remain valid while the relay adds the new folder's sources.
+14. Sibling selection respects direction, skips empty folders and non-video files, never wraps or crosses the share root, and consumes duplicate completion events only once.
 
 Physical-device validation (not covered by JVM tests): cast a non-first video,
 allow it to finish with Off selected and check that the controller, browser
 highlight and notification still refer to it with playback stopped. Change mode
 to Next and Previous and check sequential automatic playback in each direction;
-verify both folder boundaries, pause, manual stop/disconnect and manual next/previous.
+verify both folder boundaries (including empty sibling folders and the outermost boundary),
+pause, manual stop/disconnect and manual next/previous.
 With the controller dismissed, verify auto-advance still runs and updating the mode
 after reopening controls takes effect on the next video end.
