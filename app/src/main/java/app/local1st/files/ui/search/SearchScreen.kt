@@ -2,6 +2,7 @@ package app.local1st.files.ui.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,13 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,45 +80,37 @@ import app.local1st.files.di.Graph
 import app.local1st.files.ui.browser.EntryIcon
 import app.local1st.files.ui.browser.EntryIcons
 import app.local1st.files.ui.components.TooltipIconButton
-import app.local1st.files.ui.main.MainViewModel
+import app.local1st.files.ui.main.isSearchVideo
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import java.io.File
-import java.io.IOException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.flowOn
 
-private const val DEBOUNCE_MS = 400L
 private const val MAX_HISTORY_ITEMS = 20
 private const val HISTORY_VISIBLE_ITEMS = 6
 private const val HISTORY_ITEM_HEIGHT_DP = 44
 
-private enum class SearchPhase { IDLE, SEARCHING, DONE }
 
 /** Full-screen recursive filename search destination. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, FlowPreview::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchScreen(
-    vm: MainViewModel,
     root: XEntry,
+    session: SearchSession,
+    onOpenHit: (SearchHit) -> Unit,
+    onRevealHit: (SearchHit) -> Unit,
     onBack: () -> Unit,
 ) {
     val r = root
     val close = onBack
-    val searchFailed = stringResource(R.string.search_failed)
     val display by BrowserDisplaySettings.state(Graph.appContext).collectAsState()
     val searchHistory by SearchHistorySettings.history(Graph.appContext).collectAsState()
 
-    // Navigation 3 retains saveable entry state while another destination is on top.
-    var query by rememberSaveable { mutableStateOf("") }
-    var matchMode by rememberSaveable { mutableStateOf(FilenameMatchMode.SUBSTRING) }
-    val results = remember { mutableStateListOf<SearchHit>() }
-    var phase by remember { mutableStateOf(SearchPhase.IDLE) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var historyVisible by remember { mutableStateOf(true) }
+    val query = session.query
+    val matchMode = session.matchMode
+    val results = session.results
+    val phase = session.phase
+    val error = session.error
+    val historyVisible = session.historyVisible
 
     val historySuggestions = remember(searchHistory, query) {
         val q = query.trim()
@@ -132,33 +122,10 @@ fun SearchScreen(
             .toList()
     }
 
-    LaunchedEffect(r.id) {
-        snapshotFlow { query.trim() to matchMode }
-            .debounce(DEBOUNCE_MS)
-            .collectLatest { (q, mode) ->
-                results.clear()
-                error = null
-                if (!FilenameSearchQuery.isSearchable(q, mode)) {
-                    phase = SearchPhase.IDLE
-                    return@collectLatest
-                }
-                historyVisible = false
-                phase = SearchPhase.SEARCHING
-                try {
-                    Graph.searchEngine.search(r, q, mode)
-                        .flowOn(Dispatchers.IO)
-                        .collect { results.add(it) }
-                    SearchHistorySettings.add(Graph.appContext, q)
-                    phase = SearchPhase.DONE
-                } catch (e: IOException) {
-                    error = e.message ?: searchFailed
-                    phase = SearchPhase.DONE
-                }
-            }
-    }
-
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    LaunchedEffect(Unit) {
+        if (session.query.isEmpty()) focusRequester.requestFocus()
+    }
     val keyboard = LocalSoftwareKeyboardController.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -170,14 +137,14 @@ fun SearchScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = {
-                    query = it
-                    historyVisible = true
+                    session.query = it
+                    session.historyVisible = true
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(focusRequester)
-                    .onFocusChanged { historyVisible = it.isFocused },
+                    .onFocusChanged { session.historyVisible = it.isFocused },
                 placeholder = {
                     Text(stringResource(
                         if (matchMode == FilenameMatchMode.SUBSTRING) R.string.search_files_hint
@@ -197,8 +164,8 @@ fun SearchScreen(
                             stringResource(R.string.clear_query),
                             Icons.Outlined.Close,
                             onClick = {
-                                query = ""
-                                historyVisible = true
+                                session.query = ""
+                                session.historyVisible = true
                             },
                         )
                     }
@@ -208,7 +175,7 @@ fun SearchScreen(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
                     onSearch = {
-                        historyVisible = false
+                        session.historyVisible = false
                         keyboard?.hide()
                     },
                 ),
@@ -216,7 +183,7 @@ fun SearchScreen(
 
             SearchMatchSelector(
                 mode = matchMode,
-                onModeChange = { matchMode = it },
+                onModeChange = { session.matchMode = it },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
 
@@ -250,8 +217,8 @@ fun SearchScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            query = historyItem
-                                            historyVisible = false
+                                            session.query = historyItem
+                                            session.historyVisible = false
                                             keyboard?.hide()
                                         }
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -320,12 +287,22 @@ fun SearchScreen(
                     }
                 }
             } else {
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    state = session.listState,
+                ) {
                     items(results, key = { it.entry.id }) { hit ->
                         SearchHitRow(
                             hit = hit,
                             display = display,
-                            onClick = { vm.revealSearchHit(hit.entry.id) },
+                            onClick = {
+                                session.historyVisible = false
+                                keyboard?.hide()
+                                onOpenHit(hit)
+                            },
+                            onLongClick = if (hit.entry.isSearchVideo()) {
+                                { onRevealHit(hit) }
+                            } else null,
                         )
                     }
                 }
@@ -377,12 +354,13 @@ private fun SearchHitRow(
     hit: SearchHit,
     display: BrowserDisplayConfig,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
 ) {
     val entry = hit.entry
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {

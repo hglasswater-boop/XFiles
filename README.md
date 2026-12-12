@@ -124,9 +124,9 @@ XFiles is an Android phone app (package ID: `app.local1st.files`).
 
 Grab signed builds from [**GitHub Releases**](https://github.com/hglasswater-boop/XFiles/releases).
 
-For the current stable line, `v1.4.15-smb`:
+For the current stable line, `v1.4.16-smb`:
 
-- `XFiles-1.4.15-smb.apk` is the normal mobile edition.
+- `XFiles-1.4.16-smb.apk` is the normal mobile edition.
 - The release workflow also builds a mobile AAB as a CI artifact.
 
 The built-in phone update checker compares the latest stable signed release with the rolling signed `debug-latest` builds, offers the newest installable `versionCode`, and prefers stable when both builds are equally new. Download and installation still require your confirmation; no downgrade is attempted. Existing versions which only know `debug-latest` can acquire this updated checker from their next debug feed update. The release workflow publishes versioned stable packages and a Mobile AAB; Nightly remains retired. `diagnose/*` branches may publish a separate `diagnostic-latest` package.
@@ -144,7 +144,7 @@ Beyond the fork-specific highlights above, XFiles includes:
 - Image viewer with pinch zoom.
 - Text viewer/editor and paged hex viewer.
 - Audio and Media3 video players.
-- Recursive filename search (including archives): case-insensitive substring matching by default, with selectable prefix, suffix and exact matching. In substring mode, `*` / `?` wildcard patterns and leading-dot extension queries (`.mp4`) retain their existing behavior. Changing the match mode reruns the search; history entries reuse the selected mode.
+- Recursive filename search (including archives): case-insensitive substring matching by default, with selectable prefix, suffix and exact matching. In substring mode, `*` / `?` wildcard patterns and leading-dot extension queries (`.mp4`) retain their existing behavior. Changing the match mode reruns the search; history entries reuse the selected mode. Tapping a video result opens the player directly; returning restores the same search, results and scroll position without restarting the search. The player playlist uses the video results available when opened. Long-press a video result to reveal its location in the browser as before.
 - ZIP/JAR/APK, 7z, TAR variants and RAR browsing.
 - High-performance parallel ZIP creation/extraction.
 - Android package installer for APK/APKS/APKM/XAPK/AAB.

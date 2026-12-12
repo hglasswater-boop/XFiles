@@ -18,6 +18,8 @@ import app.local1st.files.core.util.AabConverter
 import app.local1st.files.core.util.ApkInstaller
 import app.local1st.files.core.prefs.Favorite
 import app.local1st.files.core.prefs.SessionState
+import app.local1st.files.core.prefs.SearchHistorySettings
+import app.local1st.files.core.search.SearchHit
 import app.local1st.files.core.util.FileCategory
 import app.local1st.files.core.util.FileTypes
 import app.local1st.files.core.util.ExternalOpenKind
@@ -821,14 +823,29 @@ class MainViewModel : ViewModel() {
     }
 
     fun openSearch() {
-        activeCtrl.focusedDirEntry()?.let { navigation.navigate(AppScreen.Search(it)) }
+        val root = activeCtrl.focusedDirEntry() ?: return
+        val screen = AppScreen.Search(root)
+        navigation.navigate(screen)
+        screen.session.start(
+            scope = viewModelScope,
+            root = root,
+            engine = Graph.searchEngine,
+            searchFailed = text(R.string.search_failed),
+            onCompleted = { SearchHistorySettings.add(Graph.appContext, it) },
+        )
+    }
+
+    fun openSearchHit(expectedEntryId: Long, hit: SearchHit) {
+        if (!navigation.openSearchVideo(expectedEntryId, hit)) {
+            revealSearchHit(expectedEntryId, hit.entry.id)
+        }
     }
 
     /** Navigate the active pane to a search hit and close the search screen. */
-    fun revealSearchHit(entryId: String) {
+    fun revealSearchHit(expectedEntryId: Long, entryId: String) {
         val current = screenBackStack.last()
-        if (current.screen is AppScreen.Search) navigateBack(current.id)
-        activeCtrl.revealPath(entryId)
+        if (current.id != expectedEntryId || current.screen !is AppScreen.Search) return
+        if (navigateBack(current.id)) activeCtrl.revealPath(entryId)
     }
 
     fun canCreateFileIn(parent: XEntry): Boolean = isFileOperationDestination(parent)
