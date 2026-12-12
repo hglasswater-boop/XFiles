@@ -83,8 +83,10 @@ fun AppHost(vm: MainViewModel) {
                         }
 
                         is AppScreen.Search -> SearchScreen(
-                            vm = vm,
                             root = screen.root,
+                            session = screen.session,
+                            onOpenHit = { vm.openSearchHit(screenEntry.id, it) },
+                            onRevealHit = { vm.revealSearchHit(screenEntry.id, it.entry.id) },
                             onBack = { vm.navigateBack(screenEntry.id) },
                         )
 
