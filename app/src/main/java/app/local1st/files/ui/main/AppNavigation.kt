@@ -3,12 +3,18 @@ package app.local1st.files.ui.main
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import app.local1st.files.core.fs.XEntry
+import app.local1st.files.core.search.SearchHit
+import app.local1st.files.core.util.FileCategory
+import app.local1st.files.core.util.FileTypes
+import app.local1st.files.ui.search.SearchSession
 import app.local1st.files.ui.viewer.ViewerRequest
 
 /** A full-screen destination. Dialogs and operation progress are not navigation destinations. */
 sealed interface AppScreen {
     data object Browser : AppScreen
-    data class Search(val root: XEntry) : AppScreen
+    data class Search(val root: XEntry) : AppScreen {
+        val session = SearchSession()
+    }
     data object Settings : AppScreen
     data class Viewer(val request: ViewerRequest) : AppScreen
     data class DestinationPicker(val transfer: PendingTransfer) : AppScreen
@@ -44,6 +50,7 @@ internal class AppNavigationState {
 
         val entry = AppScreenEntry(id = nextId++, screen = screen)
         if (replaceTop && backStack.size > 1) {
+            (current.screen as? AppScreen.Search)?.session?.close()
             backStack[backStack.lastIndex] = entry
         } else {
             backStack += entry
@@ -51,11 +58,31 @@ internal class AppNavigationState {
         return entry
     }
 
+    /** Opens a video above the search entry without replacing or removing that entry. */
+    fun openSearchVideo(expectedEntryId: Long, hit: SearchHit): Boolean {
+        val current = backStack.last()
+        if (current.id != expectedEntryId) return false
+        val search = current.screen as? AppScreen.Search ?: return false
+        if (!hit.entry.isSearchVideo()) return false
+        val playlist = search.session.results.map { it.entry }
+            .filter { it.isSearchVideo() }
+            .distinctBy { it.id }
+        navigate(AppScreen.Viewer(ViewerRequest.Media(
+            hit.entry,
+            if (playlist.any { it.id == hit.entry.id }) playlist else listOf(hit.entry),
+        )))
+        return true
+    }
+
     /** Pops only the screen that issued the callback, so a stale callback cannot pop a new page. */
     fun navigateBack(expectedEntryId: Long? = null): Boolean {
         if (backStack.size <= 1) return false
         if (expectedEntryId != null && backStack.last().id != expectedEntryId) return false
-        backStack.removeAt(backStack.lastIndex)
+        val removed = backStack.removeAt(backStack.lastIndex)
+        (removed.screen as? AppScreen.Search)?.session?.close()
         return true
     }
 }
+
+internal fun XEntry.isSearchVideo(): Boolean =
+    !isContainer && FileTypes.categoryOf(name, mime) == FileCategory.VIDEO
