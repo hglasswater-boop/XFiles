@@ -144,7 +144,7 @@ Beyond the fork-specific highlights above, XFiles includes:
 - Image viewer with pinch zoom.
 - Text viewer/editor and paged hex viewer.
 - Audio and Media3 video players.
-- Recursive filename search (including archives): case-insensitive substring matching by default, with selectable prefix, suffix and exact matching. In substring mode, `*` / `?` wildcard patterns and leading-dot extension queries (`.mp4`) retain their existing behavior. Changing the match mode reruns the search; history entries reuse the selected mode.
+- Recursive filename search (including archives): case-insensitive substring matching by default, with selectable prefix, suffix and exact matching. In substring mode, `*` / `?` wildcard patterns and leading-dot extension queries (`.mp4`) retain their existing behavior. Changing the match mode reruns the search; history entries reuse the selected mode. Tapping a video result opens the player directly; returning restores the same search, results and scroll position without restarting the search.
 - ZIP/JAR/APK, 7z, TAR variants and RAR browsing.
 - High-performance parallel ZIP creation/extraction.
 - Android package installer for APK/APKS/APKM/XAPK/AAB.
