@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
@@ -69,13 +70,15 @@ import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.fs.XId
 import app.local1st.files.core.prefs.BrowserDisplaySettings
 import app.local1st.files.core.prefs.SearchHistorySettings
+import app.local1st.files.core.search.FilenameMatchMode
+import app.local1st.files.core.search.FilenameSearchQuery
 import app.local1st.files.core.search.SearchHit
 import app.local1st.files.di.Graph
 import app.local1st.files.ui.dialogs.AddSmbConnectionDialog
+import app.local1st.files.ui.search.SearchMatchSelector
 import java.io.IOException
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 
 /**
@@ -83,9 +86,7 @@ import kotlinx.coroutines.flow.first
  * so a single header row can keep them on one mid-line.
  */
 val CrumbBarHeight = 40.dp
-private val SearchHeaderHeight = 64.dp
 private const val SEARCH_DEBOUNCE_MS = 400L
-private const val SEARCH_MIN_QUERY_LENGTH = 2
 
 private enum class PaneSearchPhase { IDLE, SEARCHING, DONE }
 
@@ -97,7 +98,6 @@ private enum class PaneSearchPhase { IDLE, SEARCHING, DONE }
 @OptIn(
     ExperimentalMaterial3ExpressiveApi::class,
     ExperimentalLayoutApi::class,
-    FlowPreview::class,
 )
 @Composable
 fun PaneView(
@@ -125,6 +125,7 @@ fun PaneView(
         mutableStateOf<Pair<String, String>?>(null)
     }
     var searchQuery by rememberSaveable(controller) { mutableStateOf("") }
+    var searchMatchMode by rememberSaveable(controller) { mutableStateOf(FilenameMatchMode.SUBSTRING) }
     var searchRoot by remember(controller) { mutableStateOf<XEntry?>(null) }
     val searchResults = remember(controller) { mutableStateListOf<SearchHit>() }
     var searchPhase by remember(controller) { mutableStateOf(PaneSearchPhase.IDLE) }
@@ -132,7 +133,7 @@ fun PaneView(
     val currentOnSearchResultsChanged by rememberUpdatedState(onSearchResultsChanged)
 
     val query = searchQuery.trim()
-    val showingSearchResults = searchActive && query.length >= SEARCH_MIN_QUERY_LENGTH
+    val showingSearchResults = searchActive && FilenameSearchQuery.isSearchable(query, searchMatchMode)
     val displayNodes = if (showingSearchResults) {
         searchResults.mapIndexed { index, hit ->
             TreeNode(
@@ -176,6 +177,7 @@ fun PaneView(
     }
 
     LaunchedEffect(searchActive) {
+        searchMatchMode = FilenameMatchMode.SUBSTRING
         if (searchActive) {
             searchRoot = controller.focusedDirEntry()
             searchQuery = ""
@@ -194,12 +196,11 @@ fun PaneView(
 
     LaunchedEffect(searchActive, searchRoot?.id) {
         if (!searchActive) return@LaunchedEffect
-        snapshotFlow { searchQuery.trim() }
-            .debounce(SEARCH_DEBOUNCE_MS)
-            .collectLatest { currentQuery ->
+        snapshotFlow { searchQuery.trim() to searchMatchMode }
+            .collectLatest { (currentQuery, mode) ->
                 searchResults.clear()
                 searchError = null
-                if (currentQuery.length < SEARCH_MIN_QUERY_LENGTH) {
+                if (!FilenameSearchQuery.isSearchable(currentQuery, mode)) {
                     searchPhase = PaneSearchPhase.IDLE
                     return@collectLatest
                 }
@@ -209,8 +210,9 @@ fun PaneView(
                     return@collectLatest
                 }
                 searchPhase = PaneSearchPhase.SEARCHING
+                delay(SEARCH_DEBOUNCE_MS)
                 try {
-                    Graph.searchEngine.search(root, currentQuery).collect { hit ->
+                    Graph.searchEngine.search(root, currentQuery, mode).collect { hit ->
                         searchResults.add(hit)
                     }
                     SearchHistorySettings.add(Graph.appContext, currentQuery)
@@ -242,17 +244,29 @@ fun PaneView(
         }
     }
 
-    fun updateSearchQuery(value: String) {
-        if (value == searchQuery) return
+    fun updateSearch(value: String, mode: FilenameMatchMode) {
+        if (value == searchQuery && mode == searchMatchMode) return
         controller.clearSelection()
         searchQuery = value
+        searchMatchMode = mode
         searchResults.clear()
         searchError = null
-        searchPhase = if (value.trim().length >= SEARCH_MIN_QUERY_LENGTH) {
+        searchPhase = if (FilenameSearchQuery.isSearchable(value.trim(), mode)) {
             PaneSearchPhase.SEARCHING
         } else {
             PaneSearchPhase.IDLE
         }
+    }
+
+    val searchHeader: @Composable () -> Unit = {
+        PaneSearchHeader(
+            query = searchQuery,
+            mode = searchMatchMode,
+            searching = searchPhase == PaneSearchPhase.SEARCHING,
+            onQueryChange = { updateSearch(it, searchMatchMode) },
+            onModeChange = { updateSearch(searchQuery, it) },
+            onClose = onSearchClose,
+        )
     }
 
     if (initialScrollIndex == null) {
@@ -262,16 +276,9 @@ fun PaneView(
             else MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(16.dp),
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                LoadingIndicator()
-                if (searchActive) {
-                    PaneSearchHeader(
-                        query = searchQuery,
-                        phase = searchPhase,
-                        onQueryChange = ::updateSearchQuery,
-                        onClose = onSearchClose,
-                    )
-                } else {
+            PaneSearchLayout(searchActive, searchHeader) {
+                LoadingIndicator(Modifier.align(Alignment.Center))
+                if (!searchActive) {
                     PaneHeader(
                         focusedDirId = state.focusedDirId,
                         active = active,
@@ -358,7 +365,7 @@ fun PaneView(
         }
     }
 
-    LaunchedEffect(searchActive, searchQuery) {
+    LaunchedEffect(searchActive, searchQuery, searchMatchMode) {
         if (showingSearchResults && displayNodes.isNotEmpty()) {
             listState.scrollToItem(0)
         }
@@ -370,11 +377,10 @@ fun PaneView(
         else MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(16.dp),
     ) {
-        Box(Modifier.fillMaxSize()) {
+        PaneSearchLayout(searchActive, searchHeader) {
             val statusPad = WindowInsets.statusBarsIgnoringVisibility
                 .asPaddingValues().calculateTopPadding()
-            val headerHeight = if (searchActive) SearchHeaderHeight else CrumbBarHeight
-            val listTopInset = statusPad + 8.dp + headerHeight
+            val listTopInset = if (searchActive) 0.dp else statusPad + 8.dp + CrumbBarHeight
 
             when {
                 state.loadingRoots && state.nodes.isEmpty() -> {
@@ -422,15 +428,10 @@ fun PaneView(
                     LazyColumn(
                         state = listState,
                         contentPadding = PaddingValues(
-                            top = if (searchActive) 0.dp else listTopInset,
+                            top = listTopInset,
                             bottom = contentPadding.calculateBottomPadding(),
                         ),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(
-                                if (searchActive) Modifier.padding(top = listTopInset)
-                                else Modifier,
-                            ),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         if (showingSearchResults && allSearchTargets.isNotEmpty()) {
                             item(key = "search-select-all") {
@@ -565,14 +566,7 @@ fun PaneView(
                 }
             }
 
-            if (searchActive) {
-                PaneSearchHeader(
-                    query = searchQuery,
-                    phase = searchPhase,
-                    onQueryChange = ::updateSearchQuery,
-                    onClose = onSearchClose,
-                )
-            } else {
+            if (!searchActive) {
                 PaneHeader(
                     focusedDirId = state.focusedDirId,
                     active = active,
@@ -605,60 +599,85 @@ fun PaneView(
     }
 }
 
+/** Search occupies measured space; the normal breadcrumb keeps its existing overlay layout. */
 @Composable
-private fun BoxScope.PaneSearchHeader(
+internal fun PaneSearchLayout(
+    searchActive: Boolean,
+    searchHeader: @Composable () -> Unit,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        if (searchActive) searchHeader()
+        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+internal fun PaneSearchHeader(
     query: String,
-    phase: PaneSearchPhase,
+    mode: FilenameMatchMode,
+    searching: Boolean,
     onQueryChange: (String) -> Unit,
+    onModeChange: (FilenameMatchMode) -> Unit,
     onClose: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = { Text(stringResource(R.string.search_files_hint)) },
-        leadingIcon = {
-            IconButton(
-                onClick = {
-                    keyboard?.hide()
-                    onClose()
-                },
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = stringResource(R.string.close_search),
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .testTag("pane-search-header")
+            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+    ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = {
+                Text(
+                    stringResource(R.string.start_search),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            }
-        },
-        trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (phase == PaneSearchPhase.SEARCHING && query.trim().length >= SEARCH_MIN_QUERY_LENGTH) {
-                    LoadingIndicator(Modifier.size(20.dp))
+            },
+            leadingIcon = {
+                IconButton(
+                    onClick = {
+                        keyboard?.hide()
+                        onClose()
+                    },
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = stringResource(R.string.close_search),
+                    )
                 }
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            Icons.Outlined.Close,
-                            contentDescription = stringResource(R.string.clear_query),
-                        )
+            },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (searching && FilenameSearchQuery.isSearchable(query.trim(), mode)) {
+                        LoadingIndicator(Modifier.size(20.dp))
+                    }
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.clear_query),
+                            )
+                        }
                     }
                 }
-            }
-        },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-            .padding(horizontal = 6.dp, vertical = 4.dp)
-            .focusRequester(focusRequester),
-    )
+            },
+            singleLine = true,
+            shape = CircleShape,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        )
+        SearchMatchSelector(mode = mode, onModeChange = onModeChange)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

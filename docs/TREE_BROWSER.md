@@ -2,6 +2,13 @@
 
 This document defines the Android phone browser-tree state and refresh contract.
 
+## Inline filename search (Issue #325)
+
+- The bottom-toolbar Search action opens the focused pane's inline search, not the separate full-screen search destination. Both entry points use the same case-insensitive match selector and shared filename matcher. New searches default to partial matching; prefix, suffix and exact are selectable without symbols. Legacy wildcard and extension shortcuts are retained in partial mode, including single-character wildcard queries.
+- Changing the query or match mode cancels/restarts the search and clears previous result selections; closing and reopening inline search resets to partial matching. Preserve the focused root, existing result actions and normal browser behavior.
+- Place the search header (single-line short hint and match selector) above the pane body in normal measured vertical layout, including during startup. Do not overlay it using a fixed estimated height. The first list row, empty state and loading state must remain below the entire header at narrow widths and enlarged font scales. Normal breadcrumb layout is unchanged.
+- Regression coverage exercises the actual inline header's default and mode selection and measured bounds relative to pane content at enlarged font scale. Physical-device verification remains required.
+
 ## Directory listings
 
 - `PaneController` owns the authoritative child listing for directories that have been opened in the tree.
