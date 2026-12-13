@@ -4,10 +4,13 @@ This document defines the Android phone browser-tree state and refresh contract.
 
 ## Inline filename search (Issue #325)
 
-- The bottom-toolbar Search action opens the focused pane's inline search, not the separate full-screen search destination. Both entry points use the same case-insensitive match selector and shared filename matcher. New searches default to partial matching; prefix, suffix and exact are selectable without symbols. Legacy wildcard and extension shortcuts are retained in partial mode, including single-character wildcard queries.
+- The bottom-toolbar Search action opens the focused pane's inline filename search. It uses the case-insensitive match selector and shared filename matcher. New searches default to partial matching; prefix, suffix and exact are selectable without symbols. Legacy wildcard and extension shortcuts are retained in partial mode, including single-character wildcard queries.
 - Changing the query or match mode cancels/restarts the search and clears previous result selections; closing and reopening inline search resets to partial matching. Preserve the focused root, existing result actions and normal browser behavior.
 - Place the search header (single-line short hint and match selector) above the pane body in normal measured vertical layout, including during startup. Do not overlay it using a fixed estimated height. The first list row, empty state and loading state must remain below the entire header at narrow widths and enlarged font scales. Normal breadcrumb layout is unchanged.
 - Regression coverage exercises the actual inline header's default and mode selection and measured bounds relative to pane content at enlarged font scale. Physical-device verification remains required.
+
+- A single in-memory search session is owned by the browser ViewModel, not by the composed pane. Opening a file viewer and returning retains the root, query, match mode, results and result scroll position without restarting the search. Searches in progress continue while the viewer is open. Closing search or starting search in the other pane cancels and discards the old session. File operation removal events also update results while the viewer is open.
+- Opening an image, audio or video hit uses the currently available results of the same media category as its playlist; preserve result order and include the clicked entry. Folder hits reveal the location and close search. Normal tree browsing and selection actions remain unchanged.
 
 ## Directory listings
 
