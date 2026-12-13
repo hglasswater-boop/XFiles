@@ -43,7 +43,6 @@ import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,15 +68,13 @@ import app.local1st.files.core.fs.SmbTreeFileSystem
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.fs.XId
 import app.local1st.files.core.prefs.BrowserDisplaySettings
-import app.local1st.files.core.prefs.SearchHistorySettings
 import app.local1st.files.core.search.FilenameMatchMode
 import app.local1st.files.core.search.FilenameSearchQuery
-import app.local1st.files.core.search.SearchHit
 import app.local1st.files.di.Graph
 import app.local1st.files.ui.dialogs.AddSmbConnectionDialog
 import app.local1st.files.ui.search.SearchMatchSelector
-import java.io.IOException
-import kotlinx.coroutines.delay
+import app.local1st.files.ui.search.SearchPhase
+import app.local1st.files.ui.search.SearchSession
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
@@ -86,9 +83,6 @@ import kotlinx.coroutines.flow.first
  * so a single header row can keep them on one mid-line.
  */
 val CrumbBarHeight = 40.dp
-private const val SEARCH_DEBOUNCE_MS = 400L
-
-private enum class PaneSearchPhase { IDLE, SEARCHING, DONE }
 
 /**
  * One browser pane: breadcrumb/search bar + flattened tree list.
@@ -112,9 +106,8 @@ fun PaneView(
     headerStartPadding: Dp = 6.dp,
     headerEndPadding: Dp = 6.dp,
     headerOverlay: (@Composable () -> Unit)? = null,
-    searchActive: Boolean = false,
+    searchSession: SearchSession? = null,
     onSearchClose: () -> Unit = {},
-    onSearchResultsChanged: (List<XEntry>) -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -124,13 +117,12 @@ fun PaneView(
     var breadcrumbSortTarget by remember(controller) {
         mutableStateOf<Pair<String, String>?>(null)
     }
-    var searchQuery by rememberSaveable(controller) { mutableStateOf("") }
-    var searchMatchMode by rememberSaveable(controller) { mutableStateOf(FilenameMatchMode.SUBSTRING) }
-    var searchRoot by remember(controller) { mutableStateOf<XEntry?>(null) }
-    val searchResults = remember(controller) { mutableStateListOf<SearchHit>() }
-    var searchPhase by remember(controller) { mutableStateOf(PaneSearchPhase.IDLE) }
-    var searchError by remember(controller) { mutableStateOf<String?>(null) }
-    val currentOnSearchResultsChanged by rememberUpdatedState(onSearchResultsChanged)
+    val searchActive = searchSession != null
+    val searchQuery = searchSession?.query.orEmpty()
+    val searchMatchMode = searchSession?.matchMode ?: FilenameMatchMode.SUBSTRING
+    val searchResults = searchSession?.results.orEmpty()
+    val searchPhase = searchSession?.phase ?: SearchPhase.IDLE
+    val searchError = searchSession?.error
 
     val query = searchQuery.trim()
     val showingSearchResults = searchActive && FilenameSearchQuery.isSearchable(query, searchMatchMode)
@@ -155,7 +147,7 @@ fun PaneView(
         emptyMap()
     }
     val searchSelectionTargetMap = if (
-        showingSearchResults && searchPhase == PaneSearchPhase.DONE
+        showingSearchResults && searchPhase == SearchPhase.DONE
     ) {
         searchSelectionTargets(searchResults.map { it.entry })
     } else {
@@ -176,93 +168,15 @@ fun PaneView(
         }
     }
 
-    LaunchedEffect(searchActive) {
-        searchMatchMode = FilenameMatchMode.SUBSTRING
-        if (searchActive) {
-            searchRoot = controller.focusedDirEntry()
-            searchQuery = ""
-            searchResults.clear()
-            searchError = null
-            searchPhase = PaneSearchPhase.IDLE
-        } else {
-            searchRoot = null
-            searchQuery = ""
-            searchResults.clear()
-            searchError = null
-            searchPhase = PaneSearchPhase.IDLE
-            currentOnSearchResultsChanged(emptyList())
-        }
-    }
-
-    LaunchedEffect(searchActive, searchRoot?.id) {
-        if (!searchActive) return@LaunchedEffect
-        snapshotFlow { searchQuery.trim() to searchMatchMode }
-            .collectLatest { (currentQuery, mode) ->
-                searchResults.clear()
-                searchError = null
-                if (!FilenameSearchQuery.isSearchable(currentQuery, mode)) {
-                    searchPhase = PaneSearchPhase.IDLE
-                    return@collectLatest
-                }
-                val root = searchRoot
-                if (root == null) {
-                    searchPhase = PaneSearchPhase.DONE
-                    return@collectLatest
-                }
-                searchPhase = PaneSearchPhase.SEARCHING
-                delay(SEARCH_DEBOUNCE_MS)
-                try {
-                    Graph.searchEngine.search(root, currentQuery, mode).collect { hit ->
-                        searchResults.add(hit)
-                    }
-                    SearchHistorySettings.add(Graph.appContext, currentQuery)
-                    searchPhase = PaneSearchPhase.DONE
-                } catch (error: IOException) {
-                    searchError = error.message ?: Graph.appContext.getString(R.string.search_failed)
-                    searchPhase = PaneSearchPhase.DONE
-                }
-            }
-    }
-
-    LaunchedEffect(searchActive) {
-        if (!searchActive) return@LaunchedEffect
-        snapshotFlow { searchResults.map { it.entry } }.collectLatest { entries ->
-            currentOnSearchResultsChanged(entries)
-        }
-    }
-
-    // Keep recursive search results in step with destructive/move operations. The main browser
-    // already consumes the same event to refresh its tree; this removes hits that may live below
-    // currently collapsed ancestors and therefore would not otherwise be represented in nodes.
-    LaunchedEffect(searchActive) {
-        if (!searchActive) return@LaunchedEffect
-        Graph.opEngine.events.collect { event ->
-            val removed = event.removedEntryIds
-            if (removed.isNotEmpty()) {
-                searchResults.removeAll { hit -> searchEntryWasRemoved(hit.entry.id, removed) }
-            }
-        }
-    }
-
     fun updateSearch(value: String, mode: FilenameMatchMode) {
-        if (value == searchQuery && mode == searchMatchMode) return
-        controller.clearSelection()
-        searchQuery = value
-        searchMatchMode = mode
-        searchResults.clear()
-        searchError = null
-        searchPhase = if (FilenameSearchQuery.isSearchable(value.trim(), mode)) {
-            PaneSearchPhase.SEARCHING
-        } else {
-            PaneSearchPhase.IDLE
-        }
+        if (searchSession?.update(value, mode) == true) controller.clearSelection()
     }
 
     val searchHeader: @Composable () -> Unit = {
         PaneSearchHeader(
             query = searchQuery,
             mode = searchMatchMode,
-            searching = searchPhase == PaneSearchPhase.SEARCHING,
+            searching = searchPhase == SearchPhase.SEARCHING,
             onQueryChange = { updateSearch(it, searchMatchMode) },
             onModeChange = { updateSearch(searchQuery, it) },
             onClose = onSearchClose,
@@ -315,12 +229,12 @@ fun PaneView(
     val focusedDepth = state.nodes.firstOrNull { it.entry.id == state.focusedDirId }?.depth ?: 0
     val depthBase = (focusedDepth + 1 - display.treeLevels).coerceAtLeast(0)
 
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
+    val treeListState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
+    val listState = if (showingSearchResults) requireNotNull(searchSession).listState else treeListState
     val currentOnInitialLayoutReady by rememberUpdatedState(onInitialLayoutReady)
     var richRowsEnabled by rememberSaveable(controller) { mutableStateOf(false) }
     var itemAnimationsEnabled by rememberSaveable(controller) { mutableStateOf(false) }
     var showAddSmbServer by rememberSaveable(controller) { mutableStateOf(false) }
-    var preSearchIndex by remember(controller) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(controller, listState, state.treeVersion) {
         snapshotFlow { listState.layoutInfo.viewportSize.height }.first { it > 0 }
@@ -340,7 +254,7 @@ fun PaneView(
         }
     }
 
-    LaunchedEffect(controller, listState) {
+    LaunchedEffect(controller, treeListState) {
         controller.scrollTo.collectLatest { request ->
             // Keep this request until the browser is visible again and the expanded path has
             // propagated through the flattened tree.
@@ -349,25 +263,7 @@ fun PaneView(
             }
             val index = ready.nodes.indexOfFirst { it.entry.id == request.id }
             if (index < 0) return@collectLatest
-            if (request.animate) listState.animateScrollToItem(index) else listState.scrollToItem(index)
-        }
-    }
-
-    LaunchedEffect(searchActive) {
-        if (searchActive) {
-            preSearchIndex = listState.firstVisibleItemIndex
-        } else {
-            val restoreIndex = preSearchIndex
-            preSearchIndex = null
-            if (restoreIndex != null && state.nodes.isNotEmpty()) {
-                listState.scrollToItem(restoreIndex.coerceAtMost(state.nodes.lastIndex))
-            }
-        }
-    }
-
-    LaunchedEffect(searchActive, searchQuery, searchMatchMode) {
-        if (showingSearchResults && displayNodes.isNotEmpty()) {
-            listState.scrollToItem(0)
+            if (request.animate) treeListState.animateScrollToItem(index) else treeListState.scrollToItem(index)
         }
     }
 
@@ -388,7 +284,7 @@ fun PaneView(
                         LoadingIndicator()
                     }
                 }
-                showingSearchResults && searchPhase == PaneSearchPhase.SEARCHING &&
+                showingSearchResults && searchPhase == SearchPhase.SEARCHING &&
                     searchResults.isEmpty() -> {
                     Box(
                         Modifier
@@ -402,7 +298,7 @@ fun PaneView(
                         LoadingIndicator()
                     }
                 }
-                showingSearchResults && searchPhase == PaneSearchPhase.DONE &&
+                showingSearchResults && searchPhase == SearchPhase.DONE &&
                     searchResults.isEmpty() -> {
                     Box(
                         Modifier
@@ -848,13 +744,4 @@ internal fun searchSelectionTargets(entries: List<XEntry>): Map<String, List<XEn
         }
     }
     return unique.keys.associateWith { targets[it].orEmpty() }
-}
-
-private fun searchEntryWasRemoved(entryId: String, removedIds: Set<String>): Boolean {
-    var current: String? = entryId
-    while (current != null) {
-        if (current in removedIds) return true
-        current = XId.parent(current)
-    }
-    return false
 }

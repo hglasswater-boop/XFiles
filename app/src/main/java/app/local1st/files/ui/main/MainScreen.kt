@@ -109,17 +109,10 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
     var startupContentReady by rememberSaveable(vm) {
         mutableStateOf(sessionReady && activeState.snapshotOnly)
     }
-    var searchPane by rememberSaveable(vm) { mutableStateOf<Int?>(null) }
-    var searchEntries by remember(vm) { mutableStateOf<Map<String, XEntry>>(emptyMap()) }
+    val searchSession = vm.searchSession
+    val searchPane = searchSession?.paneIndex
+    val searchEntries = searchSession?.results?.associate { it.entry.id to it.entry }.orEmpty()
     val wideLayout = LocalConfiguration.current.screenWidthDp >= 700
-
-    fun closeSearch(paneIndex: Int) {
-        vm.panes[paneIndex].clearSelection()
-        if (searchPane == paneIndex) {
-            searchPane = null
-            searchEntries = emptyMap()
-        }
-    }
 
     val selectionCount = activeState.selection.size
     val selectedEntries = if (selectionCount > 0) {
@@ -145,7 +138,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
         vm.cancelTransferDestination()
     }
     BackHandler(enabled = pendingTransfer == null && searchPane == activePane) {
-        closeSearch(activePane)
+        vm.closePaneSearch(activePane)
     }
     BackHandler(
         enabled = pendingTransfer == null && searchPane != activePane && selectionCount > 0,
@@ -190,13 +183,8 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                                 initiallyLaidOutPanes = initiallyLaidOutPanes + index
                                 vm.onPaneInitialLayoutReady(index, version)
                             },
-                            searchActive = searchPane == index,
-                            onSearchClose = { closeSearch(index) },
-                            onSearchResultsChanged = { entries ->
-                                if (searchPane == index) {
-                                    searchEntries = entries.associateBy { it.id }
-                                }
-                            },
+                            searchSession = searchSession?.takeIf { it.paneIndex == index },
+                            onSearchClose = { vm.closePaneSearch(index) },
                             contentPadding = listPadding,
                             modifier = Modifier
                                 .weight(1f)
@@ -280,13 +268,8 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                                     onClick = { vm.setActivePane(targetPane) },
                                 )
                         },
-                        searchActive = searchPane == paneIndex,
-                        onSearchClose = { closeSearch(paneIndex) },
-                        onSearchResultsChanged = { entries ->
-                            if (searchPane == paneIndex) {
-                                searchEntries = entries.associateBy { it.id }
-                            }
-                        },
+                        searchSession = searchSession?.takeIf { it.paneIndex == paneIndex },
+                        onSearchClose = { vm.closePaneSearch(paneIndex) },
                         contentPadding = listPadding,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
@@ -369,15 +352,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                                     stringResource(R.string.search),
                                     Icons.Outlined.Search,
                                 ) {
-                                    if (searchPane == activePane) {
-                                        closeSearch(activePane)
-                                    } else {
-                                        searchPane?.let { previous ->
-                                            vm.panes[previous].clearSelection()
-                                        }
-                                        searchEntries = emptyMap()
-                                        searchPane = activePane
-                                    }
+                                    vm.togglePaneSearch(activePane)
                                 }
                                 TooltipIconButton(
                                     stringResource(R.string.refresh),
