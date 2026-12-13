@@ -34,7 +34,6 @@ import app.local1st.files.di.Graph
 import app.local1st.files.ui.dialogs.DestinationPickerScreen
 import app.local1st.files.ui.dialogs.MainDialogs
 import app.local1st.files.ui.dialogs.OpsHost
-import app.local1st.files.ui.search.SearchScreen
 import app.local1st.files.ui.settings.SettingsScreen
 import app.local1st.files.ui.viewer.ViewerScreen
 import kotlinx.coroutines.Dispatchers
@@ -81,14 +80,6 @@ fun AppHost(vm: MainViewModel) {
                             OpsHost()
                             MainDialogs(vm)
                         }
-
-                        is AppScreen.Search -> SearchScreen(
-                            root = screen.root,
-                            session = screen.session,
-                            onOpenHit = { vm.openSearchHit(screenEntry.id, it) },
-                            onRevealHit = { vm.revealSearchHit(screenEntry.id, it.entry.id) },
-                            onBack = { vm.navigateBack(screenEntry.id) },
-                        )
 
                         AppScreen.Settings -> SettingsScreen(
                             onBack = { vm.navigateBack(screenEntry.id) },
