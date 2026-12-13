@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.Settings
 import app.local1st.files.BuildConfig
 import app.local1st.files.R
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.local1st.files.core.fs.EntryKind
@@ -19,7 +22,6 @@ import app.local1st.files.core.util.ApkInstaller
 import app.local1st.files.core.prefs.Favorite
 import app.local1st.files.core.prefs.SessionState
 import app.local1st.files.core.prefs.SearchHistorySettings
-import app.local1st.files.core.search.SearchHit
 import app.local1st.files.core.util.FileCategory
 import app.local1st.files.core.util.FileTypes
 import app.local1st.files.core.util.ExternalOpenKind
@@ -38,6 +40,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import app.local1st.files.ui.browser.PaneController
 import app.local1st.files.ui.browser.RestoreListingSession
 import app.local1st.files.ui.dialogs.DialogRequest
+import app.local1st.files.ui.search.SearchSession
 import app.local1st.files.ui.viewer.ViewerRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -100,6 +103,8 @@ class MainViewModel : ViewModel() {
 
     private val navigation = AppNavigationState()
     val screenBackStack = navigation.backStack
+    var searchSession by mutableStateOf<SearchSession?>(null)
+        private set
 
     fun navigateBack(expectedEntryId: Long? = null): Boolean =
         navigation.navigateBack(expectedEntryId)
@@ -146,6 +151,7 @@ class MainViewModel : ViewModel() {
         }
         viewModelScope.launch {
             Graph.opEngine.events.collect { event ->
+                searchSession?.removeEntries(event.removedEntryIds)
                 livePanes.forEach { pane ->
                     pane.removeEntries(event.removedEntryIds)
                     pane.refreshDirty(event.dirtyDirIds)
@@ -394,9 +400,12 @@ class MainViewModel : ViewModel() {
             pane.toggleExpand(entry)
             return
         }
+        fun mediaItems(category: FileCategory): List<XEntry> =
+            searchSession?.takeIf { panes[it.paneIndex] === pane }
+                ?.mediaPlaylist(entry, category) ?: pane.siblings(entry, category)
         when (FileTypes.categoryOf(entry.name, entry.mime)) {
             FileCategory.IMAGE -> {
-                val siblings = pane.siblings(entry, FileCategory.IMAGE)
+                val siblings = mediaItems(FileCategory.IMAGE)
                 showViewer(
                     ViewerRequest.Image(
                         items = siblings,
@@ -406,10 +415,10 @@ class MainViewModel : ViewModel() {
             }
             FileCategory.TEXT -> showViewer(ViewerRequest.Text(entry))
             FileCategory.AUDIO -> showViewer(
-                ViewerRequest.Media(entry, pane.siblings(entry, FileCategory.AUDIO)),
+                ViewerRequest.Media(entry, mediaItems(FileCategory.AUDIO)),
             )
             FileCategory.VIDEO -> showViewer(
-                ViewerRequest.Media(entry, pane.siblings(entry, FileCategory.VIDEO)),
+                ViewerRequest.Media(entry, mediaItems(FileCategory.VIDEO)),
             )
             FileCategory.DATABASE -> showViewer(ViewerRequest.Hex(entry))
             FileCategory.APK, FileCategory.ARCHIVE ->
@@ -822,30 +831,26 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun openSearch() {
-        val root = activeCtrl.focusedDirEntry() ?: return
-        val screen = AppScreen.Search(root)
-        navigation.navigate(screen)
-        screen.session.start(
-            scope = viewModelScope,
-            root = root,
-            engine = Graph.searchEngine,
-            searchFailed = text(R.string.search_failed),
+    fun togglePaneSearch(paneIndex: Int) {
+        val previous = searchSession
+        if (previous?.paneIndex == paneIndex) {
+            closePaneSearch(paneIndex)
+            return
+        }
+        val root = panes[paneIndex].focusedDirEntry() ?: return
+        previous?.let { closePaneSearch(it.paneIndex) }
+        searchSession = SearchSession(
+            paneIndex, root, viewModelScope, Graph.searchEngine, text(R.string.search_failed),
             onCompleted = { SearchHistorySettings.add(Graph.appContext, it) },
         )
     }
 
-    fun openSearchHit(expectedEntryId: Long, hit: SearchHit) {
-        if (!navigation.openSearchVideo(expectedEntryId, hit)) {
-            revealSearchHit(expectedEntryId, hit.entry.id)
-        }
-    }
-
-    /** Navigate the active pane to a search hit and close the search screen. */
-    fun revealSearchHit(expectedEntryId: Long, entryId: String) {
-        val current = screenBackStack.last()
-        if (current.id != expectedEntryId || current.screen !is AppScreen.Search) return
-        if (navigateBack(current.id)) activeCtrl.revealPath(entryId)
+    fun closePaneSearch(paneIndex: Int) {
+        val session = searchSession ?: return
+        if (session.paneIndex != paneIndex) return
+        panes[paneIndex].clearSelection()
+        session.close()
+        searchSession = null
     }
 
     fun canCreateFileIn(parent: XEntry): Boolean = isFileOperationDestination(parent)
