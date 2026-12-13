@@ -72,6 +72,7 @@ class PaneSearchHeaderTest {
         val partial = context.getString(R.string.search_match_substring)
         val exact = context.getString(R.string.search_match_exact)
         val partialLabel = context.getString(R.string.search_match_mode, partial)
+        assertNoOverlap()
         compose.onNodeWithText(partialLabel).performClick()
         compose.onNodeWithText(exact).performClick()
         compose.runOnIdle { assertEquals(FilenameMatchMode.EXACT, selected) }

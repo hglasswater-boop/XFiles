@@ -77,9 +77,8 @@ import app.local1st.files.di.Graph
 import app.local1st.files.ui.dialogs.AddSmbConnectionDialog
 import app.local1st.files.ui.search.SearchMatchSelector
 import java.io.IOException
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
 /**
@@ -99,7 +98,6 @@ private enum class PaneSearchPhase { IDLE, SEARCHING, DONE }
 @OptIn(
     ExperimentalMaterial3ExpressiveApi::class,
     ExperimentalLayoutApi::class,
-    FlowPreview::class,
 )
 @Composable
 fun PaneView(
