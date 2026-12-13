@@ -312,7 +312,7 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchMatchSelector(
+internal fun SearchMatchSelector(
     mode: FilenameMatchMode,
     onModeChange: (FilenameMatchMode) -> Unit,
     modifier: Modifier = Modifier,
