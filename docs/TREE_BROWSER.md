@@ -12,6 +12,13 @@ This document defines the Android phone browser-tree state and refresh contract.
 - A single in-memory search session is owned by the browser ViewModel, not by the composed pane. Opening a file viewer and returning retains the root, query, match mode, results and result scroll position without restarting the search. Searches in progress continue while the viewer is open. Closing search or starting search in the other pane cancels and discards the old session. File operation removal events also update results while the viewer is open.
 - Opening an image, audio or video hit uses the currently available results of the same media category as its playlist; preserve result order and include the clicked entry. Folder hits reveal the location and close search. Normal tree browsing and selection actions remain unchanged.
 
+## Folder expansion scroll anchor (Issue #333)
+
+- Tapping a collapsed folder row in the normal tree must keep that exact row reachable when the accordion policy closes a preceding sibling containing many files. Use the position-unique tree row key, not its old numeric index or a possibly duplicated entry id.
+- When the newly expanded row moves toward the beginning of the flattened list, request its new index as the scroll anchor in the same UI update. Wait for the expanded row in the new tree, not the previous snapshot that still includes the closed sibling's children. Align it at the top where possible; do not wait for the directory's file listing to finish.
+- Consume the anchor once; normal expansion without an upward index change, manual scrolling after expansion, periodic refresh, search results, and breadcrumb navigation must not trigger an additional jump. A subsequent row click or breadcrumb action supersedes a pending anchor. Keep both panes independent and preserve existing expansion, cache and selection rules.
+- Regression coverage exercises a preceding folder with thousands of children, duplicate entry ids with distinct row keys, an unexpanded intermediate snapshot, normal expansion and an absent target. Verify on-device that the opened folder remains visible in local and SMB trees.
+
 ## Directory listings
 
 - `PaneController` owns the authoritative child listing for directories that have been opened in the tree.
