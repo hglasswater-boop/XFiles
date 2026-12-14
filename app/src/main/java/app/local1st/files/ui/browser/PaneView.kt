@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -230,6 +231,20 @@ fun PaneView(
     val depthBase = (focusedDepth + 1 - display.treeLevels).coerceAtLeast(0)
 
     val treeListState = rememberLazyListState(initialFirstVisibleItemIndex = initialScrollIndex)
+    var pendingExpansion by remember(controller) { mutableStateOf<FolderExpansionAnchor?>(null) }
+    val expansionAnchor = pendingExpansion
+    SideEffect {
+        if (showingSearchResults || state.snapshotOnly) {
+            pendingExpansion = null
+        } else {
+            expansionAnchor?.resolve(state.nodes)?.let { resolution ->
+                // Override LazyColumn's old first-visible key on the next remeasure, using the
+                // newly composed list rather than the index from before the sibling collapsed.
+                resolution.scrollIndex?.let { treeListState.requestScrollToItem(it) }
+                pendingExpansion = null
+            }
+        }
+    }
     val listState = if (showingSearchResults) requireNotNull(searchSession).listState else treeListState
     val currentOnInitialLayoutReady by rememberUpdatedState(onInitialLayoutReady)
     var richRowsEnabled by rememberSaveable(controller) { mutableStateOf(false) }
@@ -400,6 +415,10 @@ fun PaneView(
                                     focused = !showingSearchResults &&
                                         node.entry.id == state.focusedDirId,
                                     onClick = {
+                                        pendingExpansion = if (
+                                            !showingSearchResults && !addSmbServer &&
+                                            node.entry.isContainer && !rawNode.expanded
+                                        ) FolderExpansionAnchor(rawNode.key, index) else null
                                         onActivate()
                                         when {
                                             addSmbServer -> showAddSmbServer = true
@@ -471,6 +490,7 @@ fun PaneView(
                     headerEndPadding = headerEndPadding,
                     headerOverlay = headerOverlay,
                     onCrumbClick = { id ->
+                        pendingExpansion = null
                         onActivate()
                         controller.revealBreadcrumb(id)
                     },

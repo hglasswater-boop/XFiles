@@ -41,3 +41,15 @@ data class PaneUiState(
     /** True only while rows come from the visual cache and must not be used for file actions. */
     val snapshotOnly: Boolean = false,
 )
+
+/** One user expansion; wait for its flattened row before replacing the lazy list anchor. */
+internal data class FolderExpansionAnchor(val key: String, val previousIndex: Int) {
+    data class Resolution(val scrollIndex: Int? = null)
+
+    fun resolve(nodes: List<TreeNode>): Resolution? {
+        val index = nodes.indexOfFirst { it.key == key }
+        if (index < 0) return Resolution()
+        if (!nodes[index].expanded) return null
+        return Resolution(index.takeIf { it < previousIndex })
+    }
+}
