@@ -118,6 +118,9 @@
     <string name="about">Acerca de</string>
     <string name="app_tagline">Gestor de archivos sin conexión y de código abierto. Sin red ni telemetría.</string>
     <string name="source_code">Código fuente</string>
+    <string name="search_history">Historial de búsqueda</string>
+    <string name="no_search_history">No hay búsquedas guardadas</string>
+    <string name="clear_search_history">Borrar historial de búsqueda</string>
     <string name="search_files_hint">Buscar archivos (comodines * y ?)</string>
     <string name="search_match_substring">Contiene</string>
     <string name="search_match_prefix">Empieza por</string>

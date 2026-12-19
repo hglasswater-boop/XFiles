@@ -118,6 +118,9 @@
     <string name="about">소개</string>
     <string name="app_tagline">오프라인 오픈 소스 파일 관리자. 네트워크와 원격 분석을 사용하지 않습니다.</string>
     <string name="source_code">소스 코드</string>
+    <string name="search_history">검색 기록</string>
+    <string name="no_search_history">저장된 검색어가 없습니다</string>
+    <string name="clear_search_history">검색 기록 지우기</string>
     <string name="search_files_hint">파일 검색(* 및 ? 와일드카드)</string>
     <string name="search_match_substring">부분 일치</string>
     <string name="search_match_prefix">앞부분 일치</string>

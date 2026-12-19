@@ -118,6 +118,9 @@
     <string name="about">Sobre</string>
     <string name="app_tagline">Gerenciador de arquivos offline e de código aberto. Sem rede, sem telemetria.</string>
     <string name="source_code">Código fonte</string>
+    <string name="search_history">Histórico de pesquisa</string>
+    <string name="no_search_history">Nenhuma pesquisa salva</string>
+    <string name="clear_search_history">Limpar histórico de pesquisa</string>
     <string name="search_files_hint">Pesquisar arquivos (caracteres curinga * e ?)</string>
     <string name="search_match_substring">Contém</string>
     <string name="search_match_prefix">Começa com</string>

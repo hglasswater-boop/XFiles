@@ -118,6 +118,9 @@
     <string name="about">حول</string>
     <string name="app_tagline">مدير ملفات مفتوح المصدر يعمل دون اتصال. بلا شبكة وبلا بيانات تتبع.</string>
     <string name="source_code">كود المصدر</string>
+    <string name="search_history">سجل البحث</string>
+    <string name="no_search_history">لا توجد عمليات بحث محفوظة</string>
+    <string name="clear_search_history">مسح سجل البحث</string>
     <string name="search_files_hint">البحث عن الملفات (* و؟ أحرف البدل)</string>
     <string name="search_match_substring">يحتوي على</string>
     <string name="search_match_prefix">يبدأ بـ</string>

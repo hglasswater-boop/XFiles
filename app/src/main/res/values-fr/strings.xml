@@ -118,6 +118,9 @@
     <string name="about">À propos</string>
     <string name="app_tagline">Gestionnaire de fichiers open source hors ligne. Pas de réseau, pas de télémétrie.</string>
     <string name="source_code">Code source</string>
+    <string name="search_history">Historique des recherches</string>
+    <string name="no_search_history">Aucune recherche enregistrée</string>
+    <string name="clear_search_history">Effacer l’historique des recherches</string>
     <string name="search_files_hint">Rechercher des fichiers (caractères génériques * et ?)</string>
     <string name="search_match_substring">Contient</string>
     <string name="search_match_prefix">Commence par</string>

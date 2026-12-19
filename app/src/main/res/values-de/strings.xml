@@ -118,6 +118,9 @@
     <string name="about">Über</string>
     <string name="app_tagline">Offline-Open-Source-Dateimanager. Kein Netzwerk, keine Telemetrie.</string>
     <string name="source_code">Quellcode</string>
+    <string name="search_history">Suchverlauf</string>
+    <string name="no_search_history">Keine gespeicherten Suchanfragen</string>
+    <string name="clear_search_history">Suchverlauf löschen</string>
     <string name="search_files_hint">Dateien durchsuchen (* und ? Platzhalter)</string>
     <string name="search_match_substring">Enthält</string>
     <string name="search_match_prefix">Beginnt mit</string>

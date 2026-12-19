@@ -118,6 +118,9 @@
     <string name="about">Hakkında</string>
     <string name="app_tagline">Çevrimdışı, açık kaynaklı dosya yöneticisi. Ağ yok, telemetri yok.</string>
     <string name="source_code">Kaynak kodu</string>
+    <string name="search_history">Arama geçmişi</string>
+    <string name="no_search_history">Kaydedilmiş arama yok</string>
+    <string name="clear_search_history">Arama geçmişini temizle</string>
     <string name="search_files_hint">Dosyaları arayın (* ve ? joker karakterleri)</string>
     <string name="search_match_substring">İçerir</string>
     <string name="search_match_prefix">İle başlar</string>

@@ -118,6 +118,9 @@
     <string name="about">Giới thiệu</string>
     <string name="app_tagline">Trình quản lý tệp ngoại tuyến, mã nguồn mở. Không dùng mạng, không thu thập dữ liệu đo từ xa.</string>
     <string name="source_code">Mã nguồn</string>
+    <string name="search_history">Lịch sử tìm kiếm</string>
+    <string name="no_search_history">Không có tìm kiếm đã lưu</string>
+    <string name="clear_search_history">Xóa lịch sử tìm kiếm</string>
     <string name="search_files_hint">Tìm kiếm tệp (* và ? ký tự đại diện)</string>
     <string name="search_match_substring">Chứa</string>
     <string name="search_match_prefix">Bắt đầu bằng</string>
