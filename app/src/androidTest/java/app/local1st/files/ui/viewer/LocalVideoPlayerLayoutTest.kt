@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -399,4 +401,167 @@ class LocalVideoPlayerLayoutTest {
         val storyboard: Rect,
         val verticalColumns: Int?,
     )
+
+    @Test
+    fun playbackControlsKeepTapTargetsAndPlaylistGapsAtNarrowWidth() {
+        var backwardClicks = 0
+        var nextPlaylistClicks = 0
+        var forwardClicks = 0
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(268.dp, 100.dp).testTag("narrow-control-container")) {
+                    PlaybackControlRow(
+                        modifier = Modifier.fillMaxSize(),
+                        playlistPrevious = { control("playlist-previous") {} },
+                        backward = { control("backward") { backwardClicks++ } },
+                        play = { control("play") {} },
+                        forward = { control("forward") { forwardClicks++ } },
+                        playlistNext = { control("playlist-next") { nextPlaylistClicks++ } },
+                    )
+                }
+            }
+        }
+
+        val previous = compose.onNodeWithTag("playlist-previous").fetchSemanticsNode().boundsInRoot
+        val backward = compose.onNodeWithTag("backward").fetchSemanticsNode().boundsInRoot
+        val forward = compose.onNodeWithTag("forward").fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("playlist-next").fetchSemanticsNode().boundsInRoot
+        listOf(previous, backward, forward, next).forEach {
+            assertEquals(48f, it.width, 0.1f)
+            assertEquals(48f, it.height, 0.1f)
+        }
+        assertTrue("previous playlist and seek targets need a visible gap", backward.left - previous.right >= 12f)
+        assertTrue("seek and next playlist targets need a visible gap", next.left - forward.right >= 12f)
+
+        val container = compose.onNodeWithTag("narrow-control-container")
+        val containerBounds = container.fetchSemanticsNode().boundsInRoot
+        container.performTouchInput {
+            click(Offset(
+                x = (forward.right + next.left) / 2f - containerBounds.left,
+                y = forward.center.y - containerBounds.top,
+            ))
+        }
+        assertEquals("the gap is noninteractive", 0, forwardClicks)
+        assertEquals("the gap is noninteractive", 0, nextPlaylistClicks)
+        compose.onNodeWithTag("backward").performClick()
+        compose.onNodeWithTag("playlist-next").performClick()
+        assertEquals(1, backwardClicks)
+        assertEquals(1, nextPlaylistClicks)
+    }
+
+    @Test
+    fun durationHeaderKeepsOrientationControlBesideDurationWithoutOverlap() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(228.dp, 80.dp)) {
+                    PlaybackTimeHeader(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = { Text("00:00", Modifier.testTag("current-position")) },
+                        duration = { Text("99:59", Modifier.testTag("total-duration")) },
+                        orientation = { control("orientation-lock") {} },
+                    )
+                }
+            }
+        }
+
+        val duration = compose.onNodeWithTag("total-duration").fetchSemanticsNode().boundsInRoot
+        val orientation = compose.onNodeWithTag("orientation-lock").fetchSemanticsNode().boundsInRoot
+        assertTrue("orientation lock should follow the total duration", orientation.left >= duration.right)
+        assertTrue("duration and orientation targets must not overlap", duration.right <= orientation.left)
+        assertEquals(48f, orientation.width, 0.1f)
+        assertEquals(48f, orientation.height, 0.1f)
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun control(tag: String, onClick: () -> Unit) {
+        Box(
+            Modifier.requiredSize(48.dp)
+                .clickable(onClick = onClick)
+                .testTag(tag),
+        )
+    }
+
+    @Test
+    fun playbackControlsUseSixteenDpPlaylistGapAtStandardWidth() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(320.dp, 100.dp)) {
+                    PlaybackControlRow(
+                        modifier = Modifier.fillMaxSize(),
+                        playlistPrevious = { control("standard-previous") {} },
+                        backward = { control("standard-backward") {} },
+                        play = { control("standard-play") {} },
+                        forward = { control("standard-forward") {} },
+                        playlistNext = { control("standard-next") {} },
+                    )
+                }
+            }
+        }
+
+        val previous = compose.onNodeWithTag("standard-previous").fetchSemanticsNode().boundsInRoot
+        val backward = compose.onNodeWithTag("standard-backward").fetchSemanticsNode().boundsInRoot
+        val forward = compose.onNodeWithTag("standard-forward").fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("standard-next").fetchSemanticsNode().boundsInRoot
+        assertTrue(backward.left - previous.right >= 16f)
+        assertTrue(next.left - forward.right >= 16f)
+    }
+
+    @Test
+    fun playbackControlsWrapBeforeNarrowViewportClipsTargets() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(228.dp, 140.dp)) {
+                    PlaybackControlRow(
+                        modifier = Modifier.fillMaxSize(),
+                        playlistPrevious = { control("narrow-previous") {} },
+                        backward = { control("narrow-backward") {} },
+                        play = { control("narrow-play") {} },
+                        forward = { control("narrow-forward") {} },
+                        playlistNext = { control("narrow-next") {} },
+                    )
+                }
+            }
+        }
+
+        val previous = compose.onNodeWithTag("narrow-previous").fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("narrow-next").fetchSemanticsNode().boundsInRoot
+        val backward = compose.onNodeWithTag("narrow-backward").fetchSemanticsNode().boundsInRoot
+        listOf(
+            previous,
+            next,
+            backward,
+            compose.onNodeWithTag("narrow-play").fetchSemanticsNode().boundsInRoot,
+            compose.onNodeWithTag("narrow-forward").fetchSemanticsNode().boundsInRoot,
+        ).forEach {
+            assertEquals(48f, it.width, 0.1f)
+            assertEquals(48f, it.height, 0.1f)
+        }
+        assertTrue(next.left - previous.right >= 16f)
+    }
+
+    @Test
+    fun playbackControlsUseEightDpGapAt256DpWidth() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(256.dp, 100.dp)) {
+                    PlaybackControlRow(
+                        modifier = Modifier.fillMaxSize(),
+                        playlistPrevious = { control("tight-previous") {} },
+                        backward = { control("tight-backward") {} },
+                        play = { control("tight-play") {} },
+                        forward = { control("tight-forward") {} },
+                        playlistNext = { control("tight-next") {} },
+                    )
+                }
+            }
+        }
+
+        val previous = compose.onNodeWithTag("tight-previous").fetchSemanticsNode().boundsInRoot
+        val backward = compose.onNodeWithTag("tight-backward").fetchSemanticsNode().boundsInRoot
+        val forward = compose.onNodeWithTag("tight-forward").fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("tight-next").fetchSemanticsNode().boundsInRoot
+        assertTrue(backward.left - previous.right >= 8f)
+        assertTrue(next.left - forward.right >= 8f)
+    }
+
 }
