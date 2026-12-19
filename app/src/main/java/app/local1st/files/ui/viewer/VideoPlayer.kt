@@ -752,86 +752,85 @@ fun VideoPlayerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             PlaybackControlRow(
-                                    modifier = Modifier.fillMaxWidth(),
-
-                                    playlistPrevious = if (hasPrevious || hasNext) {
-                                        {
-                                            TooltipIconButton(
-                                                stringResource(R.string.previous_video),
-                                                Icons.Outlined.SkipPrevious,
-                                                modifier = Modifier.size(48.dp),
-                                                enabled = hasPrevious,
-                                            ) {
-                                                player.seekToPreviousMediaItem()
-                                                interactionTick++
-                                            }
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    backward = {
-                                        if (frameMode) {
-                                            TooltipIconButton(
-                                                stringResource(R.string.previous_frame),
-                                                Icons.Outlined.ChevronLeft,
-                                                modifier = Modifier.size(48.dp),
-                                            ) { stepFrame(-1) }
-                                        } else {
-                                            TooltipIconButton(
-                                                stringResource(R.string.back_5_seconds),
-                                                Icons.Outlined.Replay5,
-                                                modifier = Modifier.size(48.dp),
-                                            ) { stepSeconds(-STEP_SECONDS) }
-                                        }
-                                    },
-                                    play = {
-                                        TooltipBox(
-                                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                            tooltip = { PlainTooltip { Text(stringResource(if (playing) R.string.pause else R.string.play)) } },
-                                            state = rememberTooltipState(),
+                                modifier = Modifier.fillMaxWidth(),
+                                playlistPrevious = if (hasPrevious || hasNext) {
+                                    {
+                                        TooltipIconButton(
+                                            stringResource(R.string.previous_video),
+                                            Icons.Outlined.SkipPrevious,
+                                            modifier = Modifier.size(48.dp),
+                                            enabled = hasPrevious,
                                         ) {
-                                            FilledIconButton(
-                                                onClick = { togglePlayback() },
-                                                modifier = Modifier.size(48.dp),
-                                            ) {
-                                                Icon(
-                                                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                                    contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
-                                                )
-                                            }
+                                            player.seekToPreviousMediaItem()
+                                            interactionTick++
                                         }
-                                    },
-                                    forward = {
-                                        if (frameMode) {
-                                            TooltipIconButton(
-                                                stringResource(R.string.next_frame),
-                                                Icons.Outlined.ChevronRight,
-                                                modifier = Modifier.size(48.dp),
-                                            ) { stepFrame(1) }
-                                        } else {
-                                            TooltipIconButton(
-                                                stringResource(R.string.forward_5_seconds),
-                                                Icons.Outlined.Forward5,
-                                                modifier = Modifier.size(48.dp),
-                                            ) { stepSeconds(STEP_SECONDS) }
-                                        }
-                                    },
-                                    playlistNext = if (hasPrevious || hasNext) {
-                                        {
-                                            TooltipIconButton(
-                                                stringResource(R.string.next_video),
-                                                Icons.Outlined.SkipNext,
-                                                modifier = Modifier.size(48.dp),
-                                                enabled = hasNext,
-                                            ) {
-                                                player.seekToNextMediaItem()
-                                                interactionTick++
-                                            }
-                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                                backward = {
+                                    if (frameMode) {
+                                        TooltipIconButton(
+                                            stringResource(R.string.previous_frame),
+                                            Icons.Outlined.ChevronLeft,
+                                            modifier = Modifier.size(48.dp),
+                                        ) { stepFrame(-1) }
                                     } else {
-                                        null
-                                    },
-                                )
+                                        TooltipIconButton(
+                                            stringResource(R.string.back_5_seconds),
+                                            Icons.Outlined.Replay5,
+                                            modifier = Modifier.size(48.dp),
+                                        ) { stepSeconds(-STEP_SECONDS) }
+                                    }
+                                },
+                                play = {
+                                    TooltipBox(
+                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                        tooltip = { PlainTooltip { Text(stringResource(if (playing) R.string.pause else R.string.play)) } },
+                                        state = rememberTooltipState(),
+                                    ) {
+                                        FilledIconButton(
+                                            onClick = { togglePlayback() },
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Icon(
+                                                if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                                contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                                            )
+                                        }
+                                    }
+                                },
+                                forward = {
+                                    if (frameMode) {
+                                        TooltipIconButton(
+                                            stringResource(R.string.next_frame),
+                                            Icons.Outlined.ChevronRight,
+                                            modifier = Modifier.size(48.dp),
+                                        ) { stepFrame(1) }
+                                    } else {
+                                        TooltipIconButton(
+                                            stringResource(R.string.forward_5_seconds),
+                                            Icons.Outlined.Forward5,
+                                            modifier = Modifier.size(48.dp),
+                                        ) { stepSeconds(STEP_SECONDS) }
+                                    }
+                                },
+                                playlistNext = if (hasPrevious || hasNext) {
+                                    {
+                                        TooltipIconButton(
+                                            stringResource(R.string.next_video),
+                                            Icons.Outlined.SkipNext,
+                                            modifier = Modifier.size(48.dp),
+                                            enabled = hasNext,
+                                        ) {
+                                            player.seekToNextMediaItem()
+                                            interactionTick++
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
                         }
                     }
                 }

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +33,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.local1st.files.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -408,6 +406,7 @@ class LocalVideoPlayerLayoutTest {
     fun playbackControlsKeepTapTargetsAndPlaylistGapsAtNarrowWidth() {
         var backwardClicks = 0
         var nextPlaylistClicks = 0
+        var forwardClicks = 0
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
                 Box(Modifier.requiredSize(268.dp, 100.dp).testTag("narrow-control-container")) {
@@ -416,7 +415,7 @@ class LocalVideoPlayerLayoutTest {
                         playlistPrevious = { control("playlist-previous") {} },
                         backward = { control("backward") { backwardClicks++ } },
                         play = { control("play") {} },
-                        forward = { control("forward") {} },
+                        forward = { control("forward") { forwardClicks++ } },
                         playlistNext = { control("playlist-next") { nextPlaylistClicks++ } },
                     )
                 }
@@ -434,10 +433,15 @@ class LocalVideoPlayerLayoutTest {
         assertTrue("previous playlist and seek targets need a visible gap", backward.left - previous.right >= 12f)
         assertTrue("seek and next playlist targets need a visible gap", next.left - forward.right >= 12f)
 
-        compose.onNodeWithTag("narrow-control-container").performTouchInput {
-            click(Offset(x = previous.right + 6f, y = previous.center.y))
+        val container = compose.onNodeWithTag("narrow-control-container")
+        val containerBounds = container.fetchSemanticsNode().boundsInRoot
+        container.performTouchInput {
+            click(Offset(
+                x = (forward.right + next.left) / 2f - containerBounds.left,
+                y = forward.center.y - containerBounds.top,
+            ))
         }
-        assertEquals("the gap is noninteractive", 0, backwardClicks)
+        assertEquals("the gap is noninteractive", 0, forwardClicks)
         assertEquals("the gap is noninteractive", 0, nextPlaylistClicks)
         compose.onNodeWithTag("backward").performClick()
         compose.onNodeWithTag("playlist-next").performClick()
@@ -477,7 +481,6 @@ class LocalVideoPlayerLayoutTest {
         )
     }
 
-
     @Test
     fun playbackControlsUseSixteenDpPlaylistGapAtStandardWidth() {
         compose.setContent {
@@ -503,8 +506,6 @@ class LocalVideoPlayerLayoutTest {
         assertTrue(next.left - forward.right >= 16f)
     }
 
-
-
     @Test
     fun playbackControlsWrapBeforeNarrowViewportClipsTargets() {
         compose.setContent {
@@ -517,7 +518,7 @@ class LocalVideoPlayerLayoutTest {
                         play = { control("narrow-play") {} },
                         forward = { control("narrow-forward") {} },
                         playlistNext = { control("narrow-next") {} },
-                                            )
+                    )
                 }
             }
         }
@@ -537,8 +538,6 @@ class LocalVideoPlayerLayoutTest {
         }
         assertTrue(next.left - previous.right >= 16f)
     }
-
-
 
     @Test
     fun playbackControlsUseEightDpGapAt256DpWidth() {
@@ -564,6 +563,5 @@ class LocalVideoPlayerLayoutTest {
         assertTrue(backward.left - previous.right >= 8f)
         assertTrue(next.left - forward.right >= 8f)
     }
-
 
 }
