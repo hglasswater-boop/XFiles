@@ -562,91 +562,91 @@ internal fun PaneSearchHeader(
             .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
         Box {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = {
-                Text(
-                    stringResource(R.string.start_search),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            leadingIcon = {
-                IconButton(
-                    onClick = {
-                        keyboard?.hide()
-                        onClose()
-                    },
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.close_search),
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = {
+                    Text(
+                        stringResource(R.string.start_search),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-            },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                },
+                leadingIcon = {
                     IconButton(
-                        onClick = { historyExpanded = true },
-                        modifier = Modifier.testTag("search-history-button"),
+                        onClick = {
+                            keyboard?.hide()
+                            onClose()
+                        },
                     ) {
                         Icon(
-                            Icons.Outlined.History,
-                            contentDescription = stringResource(R.string.search_history),
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.close_search),
                         )
                     }
-                    if (searching && FilenameSearchQuery.isSearchable(query.trim(), mode)) {
-                        LoadingIndicator(Modifier.size(20.dp))
-                    }
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
+                },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { historyExpanded = true },
+                            modifier = Modifier.testTag("search-history-button"),
+                        ) {
                             Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.clear_query),
+                                Icons.Outlined.History,
+                                contentDescription = stringResource(R.string.search_history),
                             )
                         }
+                        if (searching && FilenameSearchQuery.isSearchable(query.trim(), mode)) {
+                            LoadingIndicator(Modifier.size(20.dp))
+                        }
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.clear_query),
+                                )
+                            }
+                        }
                     }
-                }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-        )
-        DropdownMenu(
-            expanded = historyExpanded,
-            onDismissRequest = { historyExpanded = false },
-            modifier = Modifier.heightIn(max = 320.dp),
-        ) {
-            if (history.isEmpty()) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.no_search_history)) },
-                    onClick = {},
-                    enabled = false,
-                )
-            } else {
-                history.forEach { savedQuery ->
+                },
+                singleLine = true,
+                shape = CircleShape,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            )
+            DropdownMenu(
+                expanded = historyExpanded,
+                onDismissRequest = { historyExpanded = false },
+                modifier = Modifier.heightIn(max = 320.dp),
+            ) {
+                if (history.isEmpty()) {
                     DropdownMenuItem(
-                        text = {
-                            Text(savedQuery, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
+                        text = { Text(stringResource(R.string.no_search_history)) },
+                        onClick = {},
+                        enabled = false,
+                    )
+                } else {
+                    history.forEach { savedQuery ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(savedQuery, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            onClick = {
+                                historyExpanded = false
+                                onHistorySelect(savedQuery)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.clear_search_history)) },
                         onClick = {
                             historyExpanded = false
-                            onHistorySelect(savedQuery)
+                            onHistoryClear()
                         },
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.clear_search_history)) },
-                    onClick = {
-                        historyExpanded = false
-                        onHistoryClear()
-                    },
-                )
             }
-        }
         }
         SearchMatchSelector(mode = mode, onModeChange = onModeChange)
     }
