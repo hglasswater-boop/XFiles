@@ -751,15 +751,9 @@ fun VideoPlayerScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                                PlaybackControlRow(
-                                    modifier = Modifier.align(Alignment.Center),
-                                    compactLayout = maxWidth < 256.dp,
-                                    playlistGap = when {
-                                        maxWidth >= 272.dp -> 16.dp
-                                        maxWidth >= 264.dp -> 12.dp
-                                        else -> 8.dp
-                                    },
+                            PlaybackControlRow(
+                                    modifier = Modifier.fillMaxWidth(),
+
                                     playlistPrevious = if (hasPrevious || hasNext) {
                                         {
                                             TooltipIconButton(
@@ -838,7 +832,6 @@ fun VideoPlayerScreen(
                                         null
                                     },
                                 )
-                            }
                         }
                     }
                 }
@@ -850,47 +843,53 @@ fun VideoPlayerScreen(
 @Composable
 internal fun PlaybackControlRow(
     modifier: Modifier = Modifier,
-    playlistGap: Dp,
     playlistPrevious: (@Composable () -> Unit)?,
     backward: @Composable () -> Unit,
     play: @Composable () -> Unit,
     forward: @Composable () -> Unit,
     playlistNext: (@Composable () -> Unit)?,
-    compactLayout: Boolean = false,
 ) {
-    if (compactLayout && playlistPrevious != null && playlistNext != null) {
-        Column(
-            modifier = modifier,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    BoxWithConstraints(modifier) {
+        val playlistGap = when {
+            maxWidth >= 272.dp -> 16.dp
+            maxWidth >= 264.dp -> 12.dp
+            maxWidth >= 256.dp -> 8.dp
+            else -> 16.dp
+        }
+        if (maxWidth < 256.dp && playlistPrevious != null && playlistNext != null) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    backward()
+                    play()
+                    forward()
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    playlistPrevious()
+                    Spacer(Modifier.width(playlistGap))
+                    playlistNext()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                playlistPrevious?.let {
+                    it()
+                    Spacer(Modifier.width(playlistGap))
+                }
                 backward()
                 play()
                 forward()
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                playlistPrevious()
-                Spacer(Modifier.width(playlistGap))
-                playlistNext()
-            }
-        }
-    } else {
-        Row(
-            modifier = modifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            playlistPrevious?.let {
-                it()
-                Spacer(Modifier.width(playlistGap))
-            }
-            backward()
-            play()
-            forward()
-            playlistNext?.let {
-                Spacer(Modifier.width(playlistGap))
-                it()
+                playlistNext?.let {
+                    Spacer(Modifier.width(playlistGap))
+                    it()
+                }
             }
         }
     }
@@ -903,18 +902,41 @@ internal fun PlaybackTimeHeader(
     duration: @Composable () -> Unit,
     orientation: (@Composable () -> Unit)?,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        position()
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            duration()
-            orientation?.invoke()
+    BoxWithConstraints(modifier) {
+        if (maxWidth < 256.dp) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Start,
+                ) { position() }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    duration()
+                    if (orientation != null) {
+                        Spacer(Modifier.width(8.dp))
+                        orientation()
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                position()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    duration()
+                    orientation?.invoke()
+                }
+            }
         }
     }
 }

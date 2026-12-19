@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.local1st.files.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -407,7 +410,7 @@ class LocalVideoPlayerLayoutTest {
         var nextPlaylistClicks = 0
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.requiredSize(268.dp, 100.dp)) {
+                Box(Modifier.requiredSize(268.dp, 100.dp).testTag("narrow-control-container")) {
                     PlaybackControlRow(
                         modifier = Modifier.fillMaxSize(),
                         playlistPrevious = { control("playlist-previous") {} },
@@ -415,7 +418,6 @@ class LocalVideoPlayerLayoutTest {
                         play = { control("play") {} },
                         forward = { control("forward") {} },
                         playlistNext = { control("playlist-next") { nextPlaylistClicks++ } },
-                        playlistGap = 8.dp,
                     )
                 }
             }
@@ -429,9 +431,14 @@ class LocalVideoPlayerLayoutTest {
             assertEquals(48f, it.width, 0.1f)
             assertEquals(48f, it.height, 0.1f)
         }
-        assertTrue("previous playlist and seek targets need a visible gap", backward.left - previous.right >= 8f)
-        assertTrue("seek and next playlist targets need a visible gap", next.left - forward.right >= 8f)
+        assertTrue("previous playlist and seek targets need a visible gap", backward.left - previous.right >= 12f)
+        assertTrue("seek and next playlist targets need a visible gap", next.left - forward.right >= 12f)
 
+        compose.onNodeWithTag("narrow-control-container").performTouchInput {
+            click(Offset(x = previous.right + 6f, y = previous.center.y))
+        }
+        assertEquals("the gap is noninteractive", 0, backwardClicks)
+        assertEquals("the gap is noninteractive", 0, nextPlaylistClicks)
         compose.onNodeWithTag("backward").performClick()
         compose.onNodeWithTag("playlist-next").performClick()
         assertEquals(1, backwardClicks)
@@ -442,7 +449,7 @@ class LocalVideoPlayerLayoutTest {
     fun durationHeaderKeepsOrientationControlBesideDurationWithoutOverlap() {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {
-                Box(Modifier.requiredSize(268.dp, 80.dp)) {
+                Box(Modifier.requiredSize(228.dp, 80.dp)) {
                     PlaybackTimeHeader(
                         modifier = Modifier.fillMaxWidth(),
                         position = { Text("00:00", Modifier.testTag("current-position")) },
@@ -483,7 +490,6 @@ class LocalVideoPlayerLayoutTest {
                         play = { control("standard-play") {} },
                         forward = { control("standard-forward") {} },
                         playlistNext = { control("standard-next") {} },
-                        playlistGap = 16.dp,
                     )
                 }
             }
@@ -511,9 +517,7 @@ class LocalVideoPlayerLayoutTest {
                         play = { control("narrow-play") {} },
                         forward = { control("narrow-forward") {} },
                         playlistNext = { control("narrow-next") {} },
-                        playlistGap = 16.dp,
-                        compactLayout = true,
-                    )
+                                            )
                 }
             }
         }
@@ -532,6 +536,33 @@ class LocalVideoPlayerLayoutTest {
             assertEquals(48f, it.height, 0.1f)
         }
         assertTrue(next.left - previous.right >= 16f)
+    }
+
+
+
+    @Test
+    fun playbackControlsUseEightDpGapAt256DpWidth() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f)) {
+                Box(Modifier.requiredSize(256.dp, 100.dp)) {
+                    PlaybackControlRow(
+                        modifier = Modifier.fillMaxSize(),
+                        playlistPrevious = { control("tight-previous") {} },
+                        backward = { control("tight-backward") {} },
+                        play = { control("tight-play") {} },
+                        forward = { control("tight-forward") {} },
+                        playlistNext = { control("tight-next") {} },
+                    )
+                }
+            }
+        }
+
+        val previous = compose.onNodeWithTag("tight-previous").fetchSemanticsNode().boundsInRoot
+        val backward = compose.onNodeWithTag("tight-backward").fetchSemanticsNode().boundsInRoot
+        val forward = compose.onNodeWithTag("tight-forward").fetchSemanticsNode().boundsInRoot
+        val next = compose.onNodeWithTag("tight-next").fetchSemanticsNode().boundsInRoot
+        assertTrue(backward.left - previous.right >= 8f)
+        assertTrue(next.left - forward.right >= 8f)
     }
 
 
