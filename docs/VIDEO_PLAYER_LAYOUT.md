@@ -156,3 +156,11 @@ Geometry tests do not establish actual device playback behavior.
 - Both toolbar buttons open the **same file details UI as the browser**, including name, full path, file size, modified date, media format/resolution, frame rate, duration, codec, bitrate and embedded comment when available. Reuse the existing media metadata/comment readers; do not duplicate their implementation or change the browser dialog.
 - The detail dialog belongs to the viewer destination itself: browser-only MainDialogs is not composed while the viewer is open. It targets the **currently playing** playlist item, not the original opening item, and is dismissed when the current item changes. Dismissing it does not close the player or change local/Cast playback state.
 - Verify the Info button's click handler, accessibility description, white appearance and tap isolation, the **back-chevron action and two-line filename layout**, and the existing dialog's rendering for a representative file. Unit, lint, APK and Android emulator CI are required; physical-device playback checks remain separate.
+
+
+## Local playback control spacing (Issue #337)
+
+- Keep the playlist previous/next actions at the ends of the centered playback-control row, with a **16 dp noninteractive gap** between each playlist action and the adjacent 5-second skip or frame-step action. Keep every icon action's layout/tap target at **48 × 48 dp**; the gap must not be achieved by shrinking a button.
+- Keep the play/pause action centered between backward and forward seek/frame-step actions. Preserve frame-mode behavior, playlist boundary disabled states, and control visibility.
+- Keep orientation controls independently aligned to the end of the control area. On narrow containers and in either orientation, the orientation action must not overlap or intercept a playback/playlist target; layout tests must cover 320 dp portrait, 360 dp landscape, and a narrow 280 dp control width.
+- Instrumentation coverage must inspect production playback-control semantics and measured bounds, assert the 16 dp separation at both playlist/seek boundaries, verify every control target remains at least 48 dp, and tap the skip and playlist actions independently. Run it with portrait and landscape constraints. Physical-device confirmation remains necessary for touch feel.

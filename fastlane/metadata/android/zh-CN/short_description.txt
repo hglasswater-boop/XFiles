@@ -1,1 +1,0 @@
-双栏文件管理器，支持 SMB/NAS、Chromecast，无广告和遥测。
