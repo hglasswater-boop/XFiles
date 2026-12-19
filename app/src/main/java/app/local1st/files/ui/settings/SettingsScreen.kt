@@ -1,0 +1,415 @@
+package app.local1st.files.ui.settings
+
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.local1st.files.BuildConfig
+import app.local1st.files.EditionUpdateSettingsSection
+import app.local1st.files.R
+import app.local1st.files.core.prefs.ContextMenuOrderSettings
+import app.local1st.files.core.prefs.SortBy
+import app.local1st.files.core.prefs.ThemeMode
+import app.local1st.files.core.util.ExternalOpenKind
+import app.local1st.files.core.util.ExternalOpenRegistry
+import app.local1st.files.di.Graph
+import app.local1st.files.ui.components.TooltipIconButton
+import kotlinx.coroutines.launch
+
+/** Full-screen settings destination. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val close = onBack
+
+    val settings = Graph.settings
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val themeMode by settings.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
+    val dynamicColor by settings.dynamicColor.collectAsState(initial = true)
+    val showHidden by settings.showHidden.collectAsState(initial = false)
+    val dirsFirst by settings.dirsFirst.collectAsState(initial = true)
+    val collapseSiblingFolders by settings.collapseSiblingFolders.collectAsState(initial = true)
+    val sortBy by settings.sortBy.collectAsState(initial = SortBy.NAME)
+    val sortDescending by settings.sortDescending.collectAsState(initial = false)
+    var archivesRegistered by remember {
+        mutableStateOf(ExternalOpenRegistry.isEnabled(context, ExternalOpenKind.ARCHIVE))
+    }
+    var imagesRegistered by remember {
+        mutableStateOf(ExternalOpenRegistry.isEnabled(context, ExternalOpenKind.IMAGE))
+    }
+    var videosRegistered by remember {
+        mutableStateOf(ExternalOpenRegistry.isEnabled(context, ExternalOpenKind.VIDEO))
+    }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            topBar = {
+                LargeFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.settings)) },
+                    navigationIcon = {
+                        TooltipIconButton(
+                            stringResource(R.string.back),
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            onClick = close,
+                        )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { padding ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding)
+                    .padding(horizontal = 16.dp),
+            ) {
+                SectionHeader(stringResource(R.string.appearance))
+                RadioOptionsRow(
+                    title = stringResource(R.string.theme),
+                    options = listOf(
+                        ThemeMode.SYSTEM to stringResource(R.string.theme_system),
+                        ThemeMode.LIGHT to stringResource(R.string.theme_light),
+                        ThemeMode.DARK to stringResource(R.string.theme_dark),
+                    ),
+                    selected = themeMode,
+                    onSelect = { scope.launch { settings.setThemeMode(it) } },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.dynamic_color),
+                    subtitle = stringResource(R.string.dynamic_color_summary),
+                    checked = dynamicColor,
+                    onCheckedChange = { scope.launch { settings.setDynamicColor(it) } },
+                )
+
+                SectionHeader(stringResource(R.string.browsing))
+                BrowserDisplaySettingsSection()
+                ReorderableContextMenuOrderSection()
+                SwitchRow(
+                    title = stringResource(R.string.show_hidden),
+                    subtitle = stringResource(R.string.show_hidden_summary),
+                    checked = showHidden,
+                    onCheckedChange = { scope.launch { settings.setShowHidden(it) } },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.folders_first),
+                    subtitle = stringResource(R.string.folders_first_summary),
+                    checked = dirsFirst,
+                    onCheckedChange = { scope.launch { settings.setDirsFirst(it) } },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.collapse_sibling_folders),
+                    subtitle = stringResource(R.string.collapse_sibling_folders_summary),
+                    checked = collapseSiblingFolders,
+                    onCheckedChange = {
+                        scope.launch { settings.setCollapseSiblingFolders(it) }
+                    },
+                )
+                RadioOptionsRow(
+                    title = stringResource(R.string.sort_by),
+                    options = listOf(
+                        SortBy.NAME to stringResource(R.string.sort_name),
+                        SortBy.SIZE to stringResource(R.string.sort_size),
+                        SortBy.DATE to stringResource(R.string.sort_date),
+                        SortBy.TYPE to stringResource(R.string.sort_type),
+                    ),
+                    selected = sortBy,
+                    onSelect = { scope.launch { settings.setSortBy(it) } },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.descending),
+                    subtitle = stringResource(R.string.descending_summary),
+                    checked = sortDescending,
+                    onCheckedChange = { scope.launch { settings.setSortDescending(it) } },
+                )
+
+                SectionHeader(stringResource(R.string.file_associations))
+                SwitchRow(
+                    title = stringResource(R.string.open_supported_archives_with_xfiles),
+                    subtitle = stringResource(R.string.supported_archives_summary),
+                    checked = archivesRegistered,
+                    onCheckedChange = {
+                        ExternalOpenRegistry.setEnabled(context, ExternalOpenKind.ARCHIVE, it)
+                        archivesRegistered = it
+                    },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.view_images_with_xfiles),
+                    checked = imagesRegistered,
+                    onCheckedChange = {
+                        ExternalOpenRegistry.setEnabled(context, ExternalOpenKind.IMAGE, it)
+                        imagesRegistered = it
+                    },
+                )
+                SwitchRow(
+                    title = stringResource(R.string.play_videos_with_xfiles),
+                    checked = videosRegistered,
+                    onCheckedChange = {
+                        ExternalOpenRegistry.setEnabled(context, ExternalOpenKind.VIDEO, it)
+                        videosRegistered = it
+                    },
+                )
+
+                SectionHeader(stringResource(R.string.update_settings_title))
+                EditionUpdateSettingsSection()
+
+                SectionHeader(stringResource(R.string.smb_backend_section))
+                SmbBackendDiagnosticsSection()
+
+                SectionHeader(stringResource(R.string.about))
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "XFiles",
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                            Text(
+                                "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            stringResource(R.string.app_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://github.com/Local1stDotApp/XFiles"),
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        "github.com/Local1stDotApp/XFiles",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            },
+                        ) {
+                            Text(stringResource(R.string.source_code))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContextMenuOrderSection() {
+    val context = LocalContext.current
+    val order by ContextMenuOrderSettings.order(context).collectAsState()
+    var showEditor by rememberSaveable { mutableStateOf(false) }
+
+    Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("コンテキストメニュー", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "ファイル／フォルダを長押ししたときの項目順を変更できます。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { showEditor = true }) { Text("並び順を編集") }
+        }
+    }
+
+    if (showEditor) {
+        AlertDialog(
+            onDismissRequest = { showEditor = false },
+            title = { Text("コンテキストメニューの並び順") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 480.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    order.forEachIndexed { index, id ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                contextMenuOrderLabel(id),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            TextButton(
+                                enabled = index > 0,
+                                onClick = { ContextMenuOrderSettings.move(context, id, -1) },
+                            ) { Text("↑") }
+                            TextButton(
+                                enabled = index < order.lastIndex,
+                                onClick = { ContextMenuOrderSettings.move(context, id, 1) },
+                            ) { Text("↓") }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showEditor = false }) { Text("閉じる") } },
+            dismissButton = {
+                TextButton(onClick = { ContextMenuOrderSettings.reset(context) }) {
+                    Text("初期順に戻す")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun contextMenuOrderLabel(id: String): String = when (id) {
+    ContextMenuOrderSettings.DETAILS -> stringResource(R.string.details)
+    ContextMenuOrderSettings.FOLDER_SORT -> "このフォルダの並び順"
+    ContextMenuOrderSettings.NEW_TEXT_FILE -> stringResource(R.string.new_text_file)
+    ContextMenuOrderSettings.FAVORITE -> "お気に入りに追加／解除"
+    ContextMenuOrderSettings.OPEN_WITH -> stringResource(R.string.open_with)
+    ContextMenuOrderSettings.SHARE -> stringResource(R.string.share)
+    ContextMenuOrderSettings.COPY_TO -> stringResource(R.string.copy_to)
+    ContextMenuOrderSettings.MOVE_TO -> stringResource(R.string.move_to)
+    ContextMenuOrderSettings.ZIP -> stringResource(R.string.zip)
+    ContextMenuOrderSettings.EXTRACT -> stringResource(R.string.extract_to_other_pane)
+    ContextMenuOrderSettings.INSTALL -> stringResource(R.string.install)
+    ContextMenuOrderSettings.RENAME -> stringResource(R.string.rename)
+    ContextMenuOrderSettings.DELETE -> stringResource(R.string.delete)
+    else -> id
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 8.dp, top = 20.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> RadioOptionsRow(
+    title: String,
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        FlowRow(Modifier.fillMaxWidth().selectableGroup()) {
+            options.forEach { (value, label) ->
+                Row(
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .selectable(
+                            selected = value == selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(value) },
+                        )
+                        .padding(end = 16.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = value == selected, onClick = null)
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}

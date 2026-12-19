@@ -1,0 +1,203 @@
+package app.local1st.files.core.update
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SelfUpdateReleaseContractTest {
+    @Test
+    fun normalMobileKeepsDebugLatestContract() {
+        val release = SelfUpdateReleaseContract.resolveNormal(
+            assets = listOf(
+                ReleaseAsset("XFiles-1.4.1-smb-b29850001-debug.apk", "mobile-old"),
+                ReleaseAsset("XFiles-1.4.1-smb-b29850002-debug.apk", "mobile-new"),
+                ReleaseAsset("XFiles-unversioned-b29850003-debug.apk", "unversioned"),
+                ReleaseAsset("XFiles-Diagnostic-1.4.1-smb-b29850004-debug.apk", "diagnostic"),
+                ReleaseAsset("XFiles-nightly.apk", "legacy"),
+            ),
+        )
+        assertEquals(
+            "https://api.github.com/repos/hglasswater-boop/XFiles/releases/tags/debug-latest",
+            SelfUpdateReleaseContract.DEBUG_LATEST_API,
+        )
+        assertEquals("1.4.1-smb", release.versionName)
+        assertEquals(29850002, release.buildNumber)
+        assertEquals("XFiles-1.4.1-smb-b29850002-debug.apk", release.assetName)
+        assertEquals("mobile-new", release.downloadUrl)
+    }
+
+    @Test
+    fun normalRejectsMissingOrMalformedPhoneAssets() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveNormal(
+                listOf(ReleaseAsset("XFiles-unversioned-b29850002-debug.apk", "malformed")),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveNormal(
+                listOf(ReleaseAsset("XFiles-1.4.1-smb-bnotanumber-debug.apk", "bad")),
+            )
+        }
+    }
+
+    @Test
+    fun diagnosticResolutionRemainsIndependentFromNormal() {
+        val release = SelfUpdateReleaseContract.resolveDiagnosticMobile(
+            listOf(
+                ReleaseAsset("XFiles-1.4.1-smb-b29850002-debug.apk", "normal"),
+                ReleaseAsset("XFiles-Diagnostic-1.4.1-smb-diagnostic-b29850003-debug.apk", "old"),
+                ReleaseAsset("XFiles-Diagnostic-1.4.1-smb-diagnostic-b29850004-debug.apk", "new"),
+            ),
+        )
+        assertEquals(
+            "https://api.github.com/repos/hglasswater-boop/XFiles/releases/tags/diagnostic-latest",
+            SelfUpdateReleaseContract.DIAGNOSTIC_LATEST_API,
+        )
+        assertEquals("1.4.1-smb-diagnostic", release.versionName)
+        assertEquals(29850004, release.buildNumber)
+        assertEquals("new", release.downloadUrl)
+    }
+
+    @Test
+    fun newerNormalBuildIsAcceptedAndOlderIsRejected() {
+        assertTrue(isInstallableNormalBuild(201, 200, true))
+        assertTrue(isInstallableNormalBuild(201, 200, false))
+        assertFalse(isInstallableNormalBuild(199, 200, true))
+        assertFalse(isInstallableNormalBuild(199, 200, false))
+    }
+
+    @Test
+    fun equalBuildIsNotOfferedEvenForNonDebuggableStableInstalls() {
+        assertFalse(isInstallableNormalBuild(200, 200, false))
+        assertFalse(isInstallableNormalBuild(200, 200, true))
+        assertFalse(isInstallableNormalBuild(200, 200, null))
+    }
+
+    @Test
+    fun missingInstallAcceptsNormalRelease() {
+        assertTrue(isInstallableNormalBuild(200, null, null))
+        assertTrue(isInstallableNormalBuild(200, null, true))
+    }
+
+    @Test
+    fun resolvedReleaseUsesSameNormalBuildPolicy() {
+        val release = ResolvedUpdateRelease(
+            versionName = "1.4.1-smb",
+            buildNumber = 200,
+            assetName = "XFiles-1.4.1-smb-b200-debug.apk",
+            downloadUrl = "download",
+        )
+        assertFalse(release.isInstallableOver(200, false))
+        assertFalse(release.isInstallableOver(200, true))
+        assertFalse(release.isInstallableOver(201, false))
+        assertTrue(release.isNewerThan(199))
+        assertFalse(release.isNewerThan(200))
+    }
+    private val stableMetadata = StableReleaseMetadata(
+        tagName = "v1.4.3-smb",
+        body = "XFiles 1.4.3-smb · build 29860653 (1102cc43c7a68a8fa545521859030c998486ad9d).",
+        draft = false,
+        prerelease = false,
+        assets = listOf(
+            ReleaseAsset("XFiles-1.4.3-smb.apk", "stable-mobile"),
+        ),
+    )
+
+    @Test
+    fun stableResolvesExactPhoneAssetUsingReleaseBodyBuildCode() {
+        assertEquals(
+            "https://api.github.com/repos/hglasswater-boop/XFiles/releases/latest",
+            SelfUpdateReleaseContract.STABLE_LATEST_API,
+        )
+        val release = SelfUpdateReleaseContract.resolveStable(stableMetadata)
+        assertEquals("1.4.3-smb", release.versionName)
+        assertEquals(29860653, release.buildNumber)
+        assertEquals("XFiles-1.4.3-smb.apk", release.assetName)
+        assertEquals("stable-mobile", release.downloadUrl)
+        assertEquals(SelfUpdateSource.STABLE, release.source)
+    }
+
+    @Test
+    fun stableRejectsDraftPrereleaseMismatchedMetadataAndMissingPhoneAsset() {
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(stableMetadata.copy(draft = true))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(stableMetadata.copy(prerelease = true))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(stableMetadata.copy(tagName = "debug-latest"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(
+                stableMetadata.copy(body = "XFiles 1.4.2-smb · build 29860653 (1102cc43c7a68a8fa545521859030c998486ad9d)"),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(
+                stableMetadata.copy(assets = listOf(ReleaseAsset("OtherApp-1.4.3-smb.apk", "other"))),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            SelfUpdateReleaseContract.resolveStable(
+                stableMetadata.copy(body = "XFiles 1.4.3-smb · build 0 (1102cc43c7a68a8fa545521859030c998486ad9d)"),
+            )
+        }
+    }
+
+    @Test
+    fun newestInstallableBuildWinsAndStableWinsTies() {
+        val stable = SelfUpdateReleaseContract.resolveStable(stableMetadata)
+        val debug = SelfUpdateReleaseContract.resolveNormal(
+            listOf(ReleaseAsset("XFiles-1.4.3-smb-b29860653-debug.apk", "debug")),
+        )
+        assertEquals(
+            stable,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, debug, 29860652, true),
+        )
+        val newerDebug = debug.copy(buildNumber = 29860654)
+        assertEquals(
+            newerDebug,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, newerDebug, 29860652, true),
+        )
+        assertEquals(
+            stable,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, null, 29860652, false),
+        )
+        assertEquals(
+            debug,
+            SelfUpdateReleaseContract.selectNormalUpdate(null, debug, 29860652, true),
+        )
+    }
+
+    @Test
+    fun stableNeverReinstallsSameBuildOrDowngradesExistingDebug() {
+        val stable = SelfUpdateReleaseContract.resolveStable(stableMetadata)
+        assertFalse(stable.isInstallableOver(29860653, false))
+        assertFalse(stable.isInstallableOver(29860653, true))
+        assertFalse(stable.isInstallableOver(29860654, true))
+        assertEquals(
+            null,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, null, 29860654, true),
+        )
+    }
+
+    @Test
+    fun sameBuildDoesNotSwitchInstalledStableToDebug() {
+        val stable = SelfUpdateReleaseContract.resolveStable(stableMetadata)
+        val debug = SelfUpdateReleaseContract.resolveNormal(
+            listOf(ReleaseAsset("XFiles-1.4.3-smb-b29860653-debug.apk", "debug")),
+        )
+        assertEquals(
+            null,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, debug, 29860653, false),
+        )
+        assertEquals(
+            null,
+            SelfUpdateReleaseContract.selectNormalUpdate(stable, debug, 29860653, true),
+        )
+    }
+
+}

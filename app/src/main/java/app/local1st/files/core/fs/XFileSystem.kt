@@ -1,0 +1,105 @@
+package app.local1st.files.core.fs
+
+import java.io.InputStream
+import java.io.OutputStream
+
+/** Capacity information for the backing storage containing an entry. */
+data class StorageSpace(
+    val totalBytes: Long,
+    val freeBytes: Long,
+) {
+    val usedBytes: Long get() = (totalBytes - freeBytes).coerceAtLeast(0L)
+    val usedFraction: Float
+        get() = if (totalBytes > 0L) {
+            (usedBytes.toDouble() / totalBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
+        } else {
+            -1f
+        }
+}
+
+/**
+ * A mounted filesystem implementation, keyed by id scheme.
+ * All methods are blocking-IO and must be called on Dispatchers.IO
+ * (implementations may assume that; callers use [kotlinx.coroutines.withContext]).
+ */
+interface XFileSystem {
+    val scheme: String
+
+    /** List children of a container entry (dir, archive, archive-dir, apps root). */
+    @Throws(java.io.IOException::class)
+    fun list(dir: XEntry): List<XEntry>
+
+    /** Resolve an id back to an entry, or null if it doesn't exist. */
+    fun stat(id: String): XEntry?
+
+    @Throws(java.io.IOException::class)
+    fun openIn(entry: XEntry): InputStream
+
+    /** Create (or truncate) a file named [name] inside [parentDir]. */
+    @Throws(java.io.IOException::class)
+    fun openOut(parentDir: XEntry, name: String): OutputStream
+
+    /** Create one empty file without replacing an existing entry of the same name. */
+    @Throws(java.io.IOException::class)
+    fun createFile(parentDir: XEntry, name: String): XEntry
+
+    @Throws(java.io.IOException::class)
+    fun mkdir(parentDir: XEntry, name: String): XEntry
+
+    /** Delete a file, or a directory recursively. */
+    @Throws(java.io.IOException::class)
+    fun delete(entry: XEntry)
+
+    @Throws(java.io.IOException::class)
+    fun rename(entry: XEntry, newName: String): XEntry
+
+    /** Whether write ops (openOut/createFile/mkdir/delete/rename) can work for this entry. */
+    fun canWrite(entry: XEntry): Boolean
+
+    /**
+     * Capacity of the backing volume/share containing [entry], when the filesystem can report it.
+     * Implementations should return null for synthetic roots that span more than one storage target.
+     */
+    @Throws(java.io.IOException::class)
+    fun storageSpace(entry: XEntry): StorageSpace? = null
+
+    /**
+     * Recursive byte size of [entry] when it is a real directory. Implementations own traversal so
+     * they can avoid following filesystem links and can reuse one remote connection for the walk.
+     */
+    @Throws(java.io.IOException::class)
+    fun directorySize(entry: XEntry): Long? = null
+}
+
+/** Reject names that could escape the requested parent directory. */
+internal fun requireSafeEntryName(name: String) {
+    if (name.isEmpty() || name == "." || name == ".." ||
+        name.contains('/') || name.contains('\\')
+    ) {
+        throw java.io.IOException("Invalid name: $name")
+    }
+}
+
+/** Registry mapping id schemes to filesystems. Populated at app start (see Graph). */
+class FsRegistry {
+    private val systems = LinkedHashMap<String, XFileSystem>()
+
+    fun register(fs: XFileSystem) {
+        systems[fs.scheme] = fs
+    }
+
+    fun forScheme(scheme: String): XFileSystem =
+        systems[scheme] ?: error("No filesystem registered for scheme '$scheme'")
+
+    fun forId(id: String): XFileSystem = forScheme(XId.schemeOf(id))
+
+    fun forEntry(entry: XEntry): XFileSystem = forScheme(resolveScheme(entry))
+
+    /**
+     * Scheme used to *browse into* an entry: an ARCHIVE file entry on the file scheme
+     * is listed by the zip filesystem.
+     */
+    fun resolveScheme(entry: XEntry): String =
+        if (entry.kind == EntryKind.ARCHIVE && entry.scheme == XId.SCHEME_FILE) XId.SCHEME_ZIP
+        else entry.scheme
+}

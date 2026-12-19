@@ -1,0 +1,81 @@
+package app.local1st.files.core.search
+
+import app.local1st.files.core.fs.EntryKind
+import app.local1st.files.core.fs.FsRegistry
+import app.local1st.files.core.fs.XEntry
+import app.local1st.files.core.fs.XId
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+
+/**
+ * Filename search via iterative depth-first traversal below a root container.
+ *
+ * Search completes after [MAX_HITS] matches or after the reachable tree is exhausted.
+ * Inaccessible directories are skipped; archives larger than [MAX_ARCHIVE_BYTES]
+ * are not descended into. Cancellation stops long-running walks promptly.
+ */
+class DefaultSearchEngine(private val registry: FsRegistry) : SearchEngine {
+
+    override fun search(root: XEntry, query: String, mode: FilenameMatchMode): Flow<SearchHit> = flow {
+        val matcher = FilenameSearchQuery.matcher(query, mode)
+        val deque = ArrayDeque<XEntry>()
+        val visitedContainers = HashSet<String>()
+        var hits = 0
+
+        if (root.isContainer && !isDeniedPath(root)) {
+            deque.addFirst(root)
+            visitedContainers.add(root.id)
+        }
+
+        while (deque.isNotEmpty()) {
+            // A long match-less walk never suspends via emit; check cancellation explicitly.
+            currentCoroutineContext().ensureActive()
+            val dir = deque.removeFirst()
+            val children = try {
+                registry.forEntry(dir).list(dir)
+            } catch (_: IOException) {
+                continue // inaccessible directory: skip and keep walking
+            }
+
+            // Collected first, then pushed in reverse so DFS visits children in listing order.
+            val descend = ArrayList<XEntry>()
+            for (child in children) {
+                if (matcher(child.name)) {
+                    emit(SearchHit(entry = child, parentId = dir.id))
+                    if (++hits >= MAX_HITS) return@flow
+                }
+
+                if (shouldDescend(child) && visitedContainers.add(child.id)) {
+                    descend.add(child)
+                }
+            }
+            for (i in descend.indices.reversed()) {
+                deque.addFirst(descend[i])
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun shouldDescend(entry: XEntry): Boolean = when {
+        isDeniedPath(entry) -> false
+        entry.isDir -> true
+        entry.kind == EntryKind.ARCHIVE -> entry.size in 0 until MAX_ARCHIVE_BYTES
+        else -> false
+    }
+
+    private fun isDeniedPath(entry: XEntry): Boolean {
+        if (entry.scheme != XId.SCHEME_FILE) return false
+        val path = entry.path
+        return DENIED_PREFIXES.any { path == it || path.startsWith("$it/") }
+    }
+
+    private companion object {
+        const val MAX_HITS = 500
+        const val MAX_ARCHIVE_BYTES = 100L * 1024 * 1024
+        val DENIED_PREFIXES = listOf("/proc", "/sys", "/dev")
+    }
+}
