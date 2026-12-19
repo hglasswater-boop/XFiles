@@ -178,8 +178,9 @@ fun PaneView(
         if (searchSession?.update(value, mode) == true) controller.clearSelection()
     }
 
-    val searchHistory by SearchHistorySettings.history(Graph.appContext).collectAsStateWithLifecycle()
     val searchHeader: @Composable () -> Unit = {
+        val searchHistoryFlow = remember { SearchHistorySettings.history(Graph.appContext) }
+        val searchHistory by searchHistoryFlow.collectAsStateWithLifecycle()
         PaneSearchHeader(
             query = searchQuery,
             mode = searchMatchMode,
