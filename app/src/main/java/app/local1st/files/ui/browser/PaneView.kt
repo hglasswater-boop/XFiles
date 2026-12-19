@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -31,6 +32,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +73,7 @@ import app.local1st.files.core.fs.SmbTreeFileSystem
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.fs.XId
 import app.local1st.files.core.prefs.BrowserDisplaySettings
+import app.local1st.files.core.prefs.SearchHistorySettings
 import app.local1st.files.core.search.FilenameMatchMode
 import app.local1st.files.core.search.FilenameSearchQuery
 import app.local1st.files.di.Graph
@@ -174,10 +179,15 @@ fun PaneView(
     }
 
     val searchHeader: @Composable () -> Unit = {
+        val searchHistoryFlow = remember { SearchHistorySettings.history(Graph.appContext) }
+        val searchHistory by searchHistoryFlow.collectAsStateWithLifecycle()
         PaneSearchHeader(
             query = searchQuery,
             mode = searchMatchMode,
             searching = searchPhase == SearchPhase.SEARCHING,
+            history = searchHistory,
+            onHistorySelect = { updateSearch(it, searchMatchMode) },
+            onHistoryClear = { SearchHistorySettings.clear(Graph.appContext) },
             onQueryChange = { updateSearch(it, searchMatchMode) },
             onModeChange = { updateSearch(searchQuery, it) },
             onClose = onSearchClose,
@@ -533,12 +543,16 @@ internal fun PaneSearchHeader(
     query: String,
     mode: FilenameMatchMode,
     searching: Boolean,
+    history: List<String>,
+    onHistorySelect: (String) -> Unit,
+    onHistoryClear: () -> Unit,
     onQueryChange: (String) -> Unit,
     onModeChange: (FilenameMatchMode) -> Unit,
     onClose: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    var historyExpanded by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     Column(
@@ -548,50 +562,93 @@ internal fun PaneSearchHeader(
             .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
             .padding(horizontal = 6.dp, vertical = 4.dp),
     ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = {
-                Text(
-                    stringResource(R.string.start_search),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            leadingIcon = {
-                IconButton(
-                    onClick = {
-                        keyboard?.hide()
-                        onClose()
-                    },
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = stringResource(R.string.close_search),
+        Box {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = {
+                    Text(
+                        stringResource(R.string.start_search),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-            },
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (searching && FilenameSearchQuery.isSearchable(query.trim(), mode)) {
-                        LoadingIndicator(Modifier.size(20.dp))
+                },
+                leadingIcon = {
+                    IconButton(
+                        onClick = {
+                            keyboard?.hide()
+                            onClose()
+                        },
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.close_search),
+                        )
                     }
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
+                },
+                trailingIcon = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { historyExpanded = true },
+                            modifier = Modifier.testTag("search-history-button"),
+                        ) {
                             Icon(
-                                Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.clear_query),
+                                Icons.Outlined.History,
+                                contentDescription = stringResource(R.string.search_history),
                             )
                         }
+                        if (searching && FilenameSearchQuery.isSearchable(query.trim(), mode)) {
+                            LoadingIndicator(Modifier.size(20.dp))
+                        }
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.clear_query),
+                                )
+                            }
+                        }
                     }
+                },
+                singleLine = true,
+                shape = CircleShape,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            )
+            DropdownMenu(
+                expanded = historyExpanded,
+                onDismissRequest = { historyExpanded = false },
+                modifier = Modifier.heightIn(max = 320.dp),
+            ) {
+                if (history.isEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.no_search_history)) },
+                        onClick = {},
+                        enabled = false,
+                    )
+                } else {
+                    history.forEach { savedQuery ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(savedQuery, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            onClick = {
+                                historyExpanded = false
+                                onHistorySelect(savedQuery)
+                            },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.clear_search_history)) },
+                        onClick = {
+                            historyExpanded = false
+                            onHistoryClear()
+                        },
+                    )
                 }
-            },
-            singleLine = true,
-            shape = CircleShape,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-        )
+            }
+        }
         SearchMatchSelector(mode = mode, onModeChange = onModeChange)
     }
 }

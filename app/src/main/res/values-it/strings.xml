@@ -118,6 +118,9 @@
     <string name="about">Circa</string>
     <string name="app_tagline">File manager offline e open source. Nessuna rete, nessuna telemetria.</string>
     <string name="source_code">Codice sorgente</string>
+    <string name="search_history">Cronologia ricerche</string>
+    <string name="no_search_history">Nessuna ricerca salvata</string>
+    <string name="clear_search_history">Cancella cronologia ricerche</string>
     <string name="search_files_hint">Cerca file (caratteri jolly * e ?)</string>
     <string name="search_match_substring">Contiene</string>
     <string name="search_match_prefix">Inizia con</string>

@@ -118,6 +118,9 @@
     <string name="about">Over</string>
     <string name="app_tagline">Offline opensource-bestandsbeheerder. Geen netwerk, geen telemetrie.</string>
     <string name="source_code">Broncode</string>
+    <string name="search_history">Zoekgeschiedenis</string>
+    <string name="no_search_history">Geen opgeslagen zoekopdrachten</string>
+    <string name="clear_search_history">Zoekgeschiedenis wissen</string>
     <string name="search_files_hint">Bestanden zoeken (* en ? jokertekens)</string>
     <string name="search_match_substring">Bevat</string>
     <string name="search_match_prefix">Begint met</string>

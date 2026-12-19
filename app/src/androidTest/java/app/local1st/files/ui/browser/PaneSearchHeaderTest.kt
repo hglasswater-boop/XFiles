@@ -47,6 +47,9 @@ class PaneSearchHeaderTest {
                                     query = "",
                                     mode = mode,
                                     searching = false,
+                                    history = emptyList(),
+                                    onHistorySelect = {},
+                                    onHistoryClear = {},
                                     onQueryChange = {},
                                     onModeChange = { mode = it; selected = it },
                                     onClose = {},
@@ -79,4 +82,47 @@ class PaneSearchHeaderTest {
         compose.onNodeWithText(context.getString(R.string.search_match_mode, exact)).assertExists()
         assertNoOverlap()
     }
+    @Test
+    fun historyCanReuseQueryAndClearWithoutChangingMatchMode() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var query by mutableStateOf("")
+        var mode by mutableStateOf(FilenameMatchMode.EXACT)
+        var history by mutableStateOf(listOf("newest query", "older query"))
+        compose.setContent {
+            MaterialTheme {
+                PaneSearchHeader(
+                    query = query,
+                    mode = mode,
+                    searching = false,
+                    history = history,
+                    onHistorySelect = { query = it },
+                    onHistoryClear = { history = emptyList() },
+                    onQueryChange = { query = it },
+                    onModeChange = { mode = it },
+                    onClose = {},
+                )
+            }
+        }
+
+        compose.onNodeWithTag("search-history-button").performClick()
+        compose.onNodeWithText("newest query").assertExists()
+        compose.onNodeWithText("older query").assertExists()
+        val newestTop = compose.onNodeWithText("newest query").getUnclippedBoundsInRoot().top
+        val olderTop = compose.onNodeWithText("older query").getUnclippedBoundsInRoot().top
+        assertTrue("Search history must be newest first", newestTop < olderTop)
+        compose.onNodeWithText("newest query").performClick()
+        compose.runOnIdle {
+            assertEquals("newest query", query)
+            assertEquals(FilenameMatchMode.EXACT, mode)
+        }
+        compose.onNodeWithText("newest query").assertExists()
+
+        compose.onNodeWithTag("search-history-button").performClick()
+        compose.onNodeWithText(context.getString(R.string.clear_search_history)).performClick()
+        compose.runOnIdle { assertTrue(history.isEmpty()) }
+        compose.onNodeWithTag("search-history-button").performClick()
+        compose.onNodeWithText(context.getString(R.string.no_search_history)).assertExists()
+        compose.onNodeWithText("older query").assertDoesNotExist()
+    }
+
 }

@@ -100,3 +100,11 @@ This keeps tree counts fresh without adding recursive scans or broad refreshes t
 - Delete and Share target only the settled image, and are disabled while paging or deleting. Recheck the settled entry before dispatch. Read-only entries cannot be deleted (hide Delete as before); Share follows existing external-read eligibility. Share invokes the existing Android share flow without closing the preview.
 - Delete retains confirmation and next/previous auto-advance behavior of #308/#310. Cast continues to use the settled image and the existing session lifecycle; moving its route button does not introduce another controller or disconnect the receiver.
 - Keep the bar within navigation insets in portrait and landscape. Regression coverage verifies that only the requested preview file actions are shown, browser actions remain unchanged, disabled/read-only behavior and the shared deletion confirmation. Device validation covers the actual Cast button, local/SMB files and auto-advance.
+
+
+## Search history (Issue #336)
+
+- Completed filename searches are stored on-device in newest-first order. The history keeps at most 20 non-empty queries of at least two characters and removes case-insensitive duplicates when a query is reused.
+- The active search header provides an explicit history control. Selecting a saved query updates the current query and retains the selected match mode; search continues through the existing session and result-selection rules.
+- Users can clear all saved queries from the history list. History does not change the default partial match mode or the retention of search results while opening a viewer.
+- Regression coverage verifies history visibility, newest-first entries, query reuse without changing mode, and clearing. Physical-device confirmation remains required.

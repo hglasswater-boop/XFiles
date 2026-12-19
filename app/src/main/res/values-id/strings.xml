@@ -118,6 +118,9 @@
     <string name="about">Tentang</string>
     <string name="app_tagline">Pengelola file sumber terbuka dan offline. Tidak ada jaringan, tidak ada telemetri.</string>
     <string name="source_code">Kode sumber</string>
+    <string name="search_history">Riwayat pencarian</string>
+    <string name="no_search_history">Tidak ada pencarian tersimpan</string>
+    <string name="clear_search_history">Hapus riwayat pencarian</string>
     <string name="search_files_hint">Cari file (* dan ? wildcard)</string>
     <string name="search_match_substring">Mengandung</string>
     <string name="search_match_prefix">Diawali dengan</string>
