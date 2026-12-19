@@ -121,6 +121,9 @@
     <string name="about">About</string>
     <string name="app_tagline">Offline, open-source file manager. No network, no telemetry.</string>
     <string name="source_code">Source code</string>
+    <string name="search_history">Search history</string>
+    <string name="no_search_history">No saved searches</string>
+    <string name="clear_search_history">Clear search history</string>
     <string name="search_files_hint">Search files (* and ? wildcards)</string>
     <string name="search_match_substring">Contains</string>
     <string name="search_match_prefix">Starts with</string>
