@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -668,38 +670,46 @@ fun VideoPlayerScreen(
                             val approx = if (fps > 0f && isStandardFps(fps)) "" else "≈"
                             val total = totalFramesNow()
                             val modeColor = if (frameMode) MaterialTheme.colorScheme.primary else Color.White
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            PlaybackTimeHeader(
                                 modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                ModeToggleText(
-                                    text = if (frameMode) {
-                                        "$approx${(frameOf(positionMs).coerceIn(0L, (total - 1).coerceAtLeast(0L))) + 1}"
-                                    } else {
-                                        formatPlayTime(positionMs)
-                                    },
-                                    frameMode = frameMode,
-                                    color = modeColor,
-                                    onToggle = {
-                                        frameMode = !frameMode
-                                        interactionTick++
-                                    },
-                                )
-                                ModeToggleText(
-                                    text = if (frameMode) {
-                                        "$approx$total · ${String.format(Locale.US, "%.1f", effFpsNow())}fps"
-                                    } else {
-                                        formatPlayTime(durationMs)
-                                    },
-                                    frameMode = frameMode,
-                                    color = modeColor,
-                                    onToggle = {
-                                        frameMode = !frameMode
-                                        interactionTick++
-                                    },
-                                )
-                            }
+                                position = {
+                                    ModeToggleText(
+                                        text = if (frameMode) {
+                                            "$approx${(frameOf(positionMs).coerceIn(0L, (total - 1).coerceAtLeast(0L))) + 1}"
+                                        } else {
+                                            formatPlayTime(positionMs)
+                                        },
+                                        frameMode = frameMode,
+                                        color = modeColor,
+                                        onToggle = {
+                                            frameMode = !frameMode
+                                            interactionTick++
+                                        },
+                                    )
+                                },
+                                duration = {
+                                    ModeToggleText(
+                                        text = if (frameMode) {
+                                            "$approx$total · ${String.format(Locale.US, "%.1f", effFpsNow())}fps"
+                                        } else {
+                                            formatPlayTime(durationMs)
+                                        },
+                                        frameMode = frameMode,
+                                        color = modeColor,
+                                        onToggle = {
+                                            frameMode = !frameMode
+                                            interactionTick++
+                                        },
+                                    )
+                                },
+                                orientation = orientationController?.let { controller ->
+                                    {
+                                        VideoOrientationQuickControls(controller) {
+                                            interactionTick++
+                                        }
+                                    }
+                                },
+                            )
 
                             Slider(
                                 value = sliderPos
@@ -740,82 +750,170 @@ fun VideoPlayerScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Box(Modifier.fillMaxWidth()) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                PlaybackControlRow(
                                     modifier = Modifier.align(Alignment.Center),
-                                ) {
-                                    if (hasPrevious || hasNext) {
-                                        TooltipIconButton(
-                                            stringResource(R.string.previous_video),
-                                            Icons.Outlined.SkipPrevious,
-                                            enabled = hasPrevious,
-                                        ) {
-                                            player.seekToPreviousMediaItem()
-                                            interactionTick++
-                                        }
-                                    }
-                                    if (frameMode) {
-                                        TooltipIconButton(stringResource(R.string.previous_frame), Icons.Outlined.ChevronLeft) {
-                                            stepFrame(-1)
-                                        }
-                                    } else {
-                                        TooltipIconButton(stringResource(R.string.back_5_seconds), Icons.Outlined.Replay5) {
-                                            stepSeconds(-STEP_SECONDS)
-                                        }
-                                    }
-                                    TooltipBox(
-                                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                                        tooltip = { PlainTooltip { Text(stringResource(if (playing) R.string.pause else R.string.play)) } },
-                                        state = rememberTooltipState(),
-                                    ) {
-                                        FilledIconButton(
-                                            onClick = { togglePlayback() },
-                                            modifier = Modifier.size(44.dp),
-                                        ) {
-                                            Icon(
-                                                if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                                contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
-                                            )
-                                        }
-                                    }
-                                    if (frameMode) {
-                                        TooltipIconButton(stringResource(R.string.next_frame), Icons.Outlined.ChevronRight) {
-                                            stepFrame(1)
+                                    compactLayout = maxWidth < 256.dp,
+                                    playlistGap = when {
+                                        maxWidth >= 272.dp -> 16.dp
+                                        maxWidth >= 264.dp -> 12.dp
+                                        else -> 8.dp
+                                    },
+                                    playlistPrevious = if (hasPrevious || hasNext) {
+                                        {
+                                            TooltipIconButton(
+                                                stringResource(R.string.previous_video),
+                                                Icons.Outlined.SkipPrevious,
+                                                modifier = Modifier.size(48.dp),
+                                                enabled = hasPrevious,
+                                            ) {
+                                                player.seekToPreviousMediaItem()
+                                                interactionTick++
+                                            }
                                         }
                                     } else {
-                                        TooltipIconButton(stringResource(R.string.forward_5_seconds), Icons.Outlined.Forward5) {
-                                            stepSeconds(STEP_SECONDS)
+                                        null
+                                    },
+                                    backward = {
+                                        if (frameMode) {
+                                            TooltipIconButton(
+                                                stringResource(R.string.previous_frame),
+                                                Icons.Outlined.ChevronLeft,
+                                                modifier = Modifier.size(48.dp),
+                                            ) { stepFrame(-1) }
+                                        } else {
+                                            TooltipIconButton(
+                                                stringResource(R.string.back_5_seconds),
+                                                Icons.Outlined.Replay5,
+                                                modifier = Modifier.size(48.dp),
+                                            ) { stepSeconds(-STEP_SECONDS) }
                                         }
-                                    }
-                                    if (hasPrevious || hasNext) {
-                                        TooltipIconButton(
-                                            stringResource(R.string.next_video),
-                                            Icons.Outlined.SkipNext,
-                                            enabled = hasNext,
+                                    },
+                                    play = {
+                                        TooltipBox(
+                                            positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                                            tooltip = { PlainTooltip { Text(stringResource(if (playing) R.string.pause else R.string.play)) } },
+                                            state = rememberTooltipState(),
                                         ) {
-                                            player.seekToNextMediaItem()
-                                            interactionTick++
+                                            FilledIconButton(
+                                                onClick = { togglePlayback() },
+                                                modifier = Modifier.size(48.dp),
+                                            ) {
+                                                Icon(
+                                                    if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                                    contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+                                                )
+                                            }
                                         }
-                                    }
-                                }
-                                if (orientationController != null) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.End,
-                                        modifier = Modifier.align(Alignment.CenterEnd),
-                                    ) {
-                                        VideoOrientationQuickControls(orientationController) {
-                                            interactionTick++
+                                    },
+                                    forward = {
+                                        if (frameMode) {
+                                            TooltipIconButton(
+                                                stringResource(R.string.next_frame),
+                                                Icons.Outlined.ChevronRight,
+                                                modifier = Modifier.size(48.dp),
+                                            ) { stepFrame(1) }
+                                        } else {
+                                            TooltipIconButton(
+                                                stringResource(R.string.forward_5_seconds),
+                                                Icons.Outlined.Forward5,
+                                                modifier = Modifier.size(48.dp),
+                                            ) { stepSeconds(STEP_SECONDS) }
                                         }
-                                    }
-                                }
+                                    },
+                                    playlistNext = if (hasPrevious || hasNext) {
+                                        {
+                                            TooltipIconButton(
+                                                stringResource(R.string.next_video),
+                                                Icons.Outlined.SkipNext,
+                                                modifier = Modifier.size(48.dp),
+                                                enabled = hasNext,
+                                            ) {
+                                                player.seekToNextMediaItem()
+                                                interactionTick++
+                                            }
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun PlaybackControlRow(
+    modifier: Modifier = Modifier,
+    playlistGap: Dp,
+    playlistPrevious: (@Composable () -> Unit)?,
+    backward: @Composable () -> Unit,
+    play: @Composable () -> Unit,
+    forward: @Composable () -> Unit,
+    playlistNext: (@Composable () -> Unit)?,
+    compactLayout: Boolean = false,
+) {
+    if (compactLayout && playlistPrevious != null && playlistNext != null) {
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                backward()
+                play()
+                forward()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                playlistPrevious()
+                Spacer(Modifier.width(playlistGap))
+                playlistNext()
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            playlistPrevious?.let {
+                it()
+                Spacer(Modifier.width(playlistGap))
+            }
+            backward()
+            play()
+            forward()
+            playlistNext?.let {
+                Spacer(Modifier.width(playlistGap))
+                it()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PlaybackTimeHeader(
+    modifier: Modifier = Modifier,
+    position: @Composable () -> Unit,
+    duration: @Composable () -> Unit,
+    orientation: (@Composable () -> Unit)?,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        position()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            duration()
+            orientation?.invoke()
         }
     }
 }
