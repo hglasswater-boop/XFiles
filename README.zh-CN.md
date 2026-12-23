@@ -120,9 +120,9 @@ Android 手机应用包名：`app.local1st.files`。
 
 从 [**GitHub Releases**](https://github.com/hglasswater-boop/XFiles/releases) 获取签名 APK。
 
-当前稳定版本线为 `v1.4.20-smb`：
+当前稳定版本线为 `v1.4.21-smb`：
 
-- `XFiles-1.4.20-smb.apk`：普通手机版。
+- `XFiles-1.4.21-smb.apk`：普通手机版。
 - Release CI 同时生成手机端 AAB 作为 CI artifact。
 
 手机版应用内更新会同时检查**最新正式版**及签名的 `debug-latest`，选择版本代码更高且可安装的 APK；版本代码相同时优先正式版，不执行降级。下载与安装仍需用户确认。旧版应用需先从 `debug-latest` 更新，才能使用新增的稳定版检查功能。Release CI 发布正式版及手机 AAB，Nightly 仍已停用。`diagnose/*` 分支可发布独立包名的 `diagnostic-latest`。
@@ -135,7 +135,7 @@ Android 手机应用包名：`app.local1st.files`。
 ## 基础功能
 
 - 类似 X-plore 的可展开树形导航。
-- 支持双指缩放的图片查看器。
+- 支持左右点击、滑动、双指及双击缩放、旋转显示、文件详情和缩略图条的图片查看器。
 - 文本查看 / 编辑与分页 Hex 查看器。
 - 音频播放器和 Media3 视频播放器。
 - 在树形文件浏览器内递归搜索文件名（含归档内搜索），默认部分匹配，可选择前缀、后缀或完全匹配，不区分大小写。部分匹配保留 `*` / `?` 通配符和 `.mp4` 扩展名搜索。切换条件时重新搜索；打开文件后返回时保留搜索条件、结果和滚动位置。媒体播放列表使用同类搜索结果，点击文件夹定位其位置。

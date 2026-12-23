@@ -3,15 +3,14 @@
 ## Contract (Issue #208)
 
 The image viewer exposes the existing Cast route picker in its bottom operation toolbar alongside Delete and Share (Issue #312). Selecting a
-Cast device sends the **settled** image to the receiver. Swiping to another image while
-connected replaces the displayed image. Pinch/zoom remains local: the receiver receives
+Cast device sends the **settled** image to the receiver. Swiping, side taps and thumbnail selection all change the same settled pager selection while
+connected and replace the displayed image. Pinch/zoom and display rotation remain local: the receiver receives
 the original image bytes and does not mirror local transforms.
 The floating toolbar sits above the bottom operation-message area so Delete, Share,
 and Cast remain unobstructed when a deletion result is shown. The operation message
 keeps its existing position.
 
-- The Mobile edition uses the existing Cast SDK session and `CastMediaRelay`; the TV
-  edition does not expose a sender button.
+- The mobile app uses the existing Cast SDK session and `CastMediaRelay`.
 - Send a **single photo** to the receiver using `MediaInfo` with
   `STREAM_TYPE_NONE`, `image/*` content type and `MEDIA_TYPE_PHOTO` metadata.
   Do not send a video or a Cast receiver queue, or try to play photos through ExoPlayer.

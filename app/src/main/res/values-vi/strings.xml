@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Ẩn bảng phân cảnh</string>
     <string name="player_show_storyboard">Hiện bảng phân cảnh</string>
+    <string name="image_rotate">Xoay ảnh</string>
+    <string name="image_retry">Thử lại</string>
 </resources>

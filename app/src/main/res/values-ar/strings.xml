@@ -260,4 +260,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">إخفاء لوحة اللقطات</string>
     <string name="player_show_storyboard">إظهار لوحة اللقطات</string>
+    <string name="image_rotate">تدوير الصورة</string>
+    <string name="image_retry">إعادة المحاولة</string>
 </resources>

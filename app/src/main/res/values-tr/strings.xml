@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Hikâye panosunu gizle</string>
     <string name="player_show_storyboard">Hikâye panosunu göster</string>
+    <string name="image_rotate">Görseli döndür</string>
+    <string name="image_retry">Yeniden dene</string>
 </resources>
