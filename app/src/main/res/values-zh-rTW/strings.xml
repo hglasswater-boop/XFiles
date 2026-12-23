@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">隱藏分鏡板</string>
     <string name="player_show_storyboard">顯示分鏡板</string>
+    <string name="image_rotate">旋轉圖片</string>
+    <string name="image_retry">重試</string>
 </resources>

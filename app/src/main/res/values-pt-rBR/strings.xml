@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Ocultar storyboard</string>
     <string name="player_show_storyboard">Mostrar storyboard</string>
+    <string name="image_rotate">Girar imagem</string>
+    <string name="image_retry">Tentar novamente</string>
 </resources>

@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">스토리보드 숨기기</string>
     <string name="player_show_storyboard">스토리보드 표시</string>
+    <string name="image_rotate">이미지 회전</string>
+    <string name="image_retry">다시 시도</string>
 </resources>

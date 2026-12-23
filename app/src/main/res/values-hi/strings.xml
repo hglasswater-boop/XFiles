@@ -256,4 +256,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">स्टोरीबोर्ड छिपाएँ</string>
     <string name="player_show_storyboard">स्टोरीबोर्ड दिखाएँ</string>
+    <string name="image_rotate">चित्र घुमाएँ</string>
+    <string name="image_retry">फिर से प्रयास करें</string>
 </resources>

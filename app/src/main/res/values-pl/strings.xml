@@ -258,4 +258,6 @@
     <string name="smb_backend_result">%1$s · %2$s</string>
     <string name="player_hide_storyboard">Ukryj storyboard</string>
     <string name="player_show_storyboard">Pokaż storyboard</string>
+    <string name="image_rotate">Obróć obraz</string>
+    <string name="image_retry">Spróbuj ponownie</string>
 </resources>
