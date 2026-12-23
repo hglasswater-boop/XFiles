@@ -124,9 +124,9 @@ XFiles is an Android phone app (package ID: `app.local1st.files`).
 
 Grab signed builds from [**GitHub Releases**](https://github.com/hglasswater-boop/XFiles/releases).
 
-For the current stable line, `v1.4.20-smb`:
+For the current stable line, `v1.4.21-smb`:
 
-- `XFiles-1.4.20-smb.apk` is the normal mobile edition.
+- `XFiles-1.4.21-smb.apk` is the normal mobile edition.
 - The release workflow also builds a mobile AAB as a CI artifact.
 
 The built-in phone update checker compares the latest stable signed release with the rolling signed `debug-latest` builds, offers the newest installable `versionCode`, and prefers stable when both builds are equally new. Download and installation still require your confirmation; no downgrade is attempted. Existing versions which only know `debug-latest` can acquire this updated checker from their next debug feed update. The release workflow publishes versioned stable packages and a Mobile AAB; Nightly remains retired. `diagnose/*` branches may publish a separate `diagnostic-latest` package.
@@ -141,7 +141,7 @@ Requires **Android 8.0 / API 26 or newer**.
 Beyond the fork-specific highlights above, XFiles includes:
 
 - X-plore-style expandable tree navigation.
-- Image viewer with pinch zoom.
+- Image viewer with side taps, swipe, pinch/double-tap zoom, rotation, file details and a lazy thumbnail strip.
 - Text viewer/editor and paged hex viewer.
 - Audio and Media3 video players.
 - Recursive filename search in the tree browser (including archives): case-insensitive substring matching by default, with selectable prefix, suffix and exact matching. Substring mode retains `*` / `?` wildcard and leading-dot extension queries (`.mp4`). Changing the condition reruns the search. Opening a file and returning preserves the search, results and result scroll position. Media playlists use the available search results of the same type; folder hits reveal their location.
