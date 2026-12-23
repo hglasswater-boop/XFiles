@@ -69,7 +69,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -457,17 +456,28 @@ internal fun ZoomableImagePage(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var pinching = false
+                    var panning = false
+                    var accumulatedPan = Offset.Zero
                     do {
                         val event = awaitPointerEvent()
                         pinching = pinching || event.changes.count { it.pressed } > 1
-                        val zoomChange = event.calculateZoom()
-                        if (canInteract && (pinching || scale > MIN_SCALE)) {
-                            val centroid = event.calculateCentroid()
-                            if (centroid.isSpecified) {
-                                applyTransform(scale * zoomChange, centroid, event.calculatePan(), size)
+                        if (canInteract) {
+                            var pan = event.calculatePan()
+                            // Do not steal a tap because of sub-slop finger jitter.
+                            // At fit scale the pager still owns one-finger swipes.
+                            if (!pinching && !panning && scale > MIN_SCALE) {
+                                accumulatedPan += pan
+                                if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                    panning = true
+                                    pan = accumulatedPan
+                                }
                             }
-                            event.changes.forEach { change ->
-                                if (pinching || change.positionChanged()) change.consume()
+                            if (pinching || panning) {
+                                val centroid = event.calculateCentroid()
+                                if (centroid.isSpecified) {
+                                    applyTransform(scale * event.calculateZoom(), centroid, pan, size)
+                                }
+                                event.changes.forEach { it.consume() }
                             }
                         }
                     } while (event.changes.any { it.pressed })
