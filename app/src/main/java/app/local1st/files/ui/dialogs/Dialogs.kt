@@ -49,6 +49,7 @@ import app.local1st.files.core.fs.SmbTreeFileSystem
 import app.local1st.files.core.fs.XEntry
 import app.local1st.files.core.fs.XId
 import app.local1st.files.core.media.VideoMetadata
+import app.local1st.files.core.media.Mp4FileMetadata
 import app.local1st.files.core.media.VideoCommentReader
 import app.local1st.files.core.media.VideoMetadataReader
 import app.local1st.files.core.media.formatVideoBitrate
@@ -665,7 +666,7 @@ fun FileDetailsDialog(entry: XEntry, onDismiss: () -> Unit) {
     ) {
         if (isVideo) value = VideoMetadataReader.read(entry)
     }
-    val fileComment by produceState<String?>(
+    val fileMetadata by produceState<Mp4FileMetadata?>(
         initialValue = null,
         entry.id,
         entry.mtime,
@@ -730,8 +731,11 @@ fun FileDetailsDialog(entry: XEntry, onDismiss: () -> Unit) {
                             )
                         }
                     }
-                    fileComment?.let { comment ->
+                    fileMetadata?.comment?.let { comment ->
                         CommentText(comment)
+                    }
+                    fileMetadata?.url?.let { url ->
+                        MetadataText("URL", url)
                     }
                 }
             }
@@ -744,14 +748,19 @@ fun FileDetailsDialog(entry: XEntry, onDismiss: () -> Unit) {
 
 @Composable
 internal fun CommentText(comment: String) {
+    MetadataText("コメント", comment)
+}
+
+@Composable
+private fun MetadataText(label: String, value: String) {
     val uriHandler = LocalUriHandler.current
     val linkColor = MaterialTheme.colorScheme.primary
-    val annotatedComment = remember(comment, uriHandler, linkColor) {
+    val annotatedComment = remember(label, value, uriHandler, linkColor) {
         buildAnnotatedString {
-            append("コメント: ")
+            append("$label: ")
             val offset = length
-            append(comment)
-            findCommentLinkRanges(comment).forEach { range ->
+            append(value)
+            findCommentLinkRanges(value).forEach { range ->
                 addLink(
                     LinkAnnotation.Url(
                         range.url,
