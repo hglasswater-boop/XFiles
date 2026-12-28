@@ -20,6 +20,14 @@ class CommentLinkRangesTest {
     }
 
     @Test
+    fun normalizesOnlySchemeForAndroidIntentAndKeepsDisplayedRange() {
+        val text = "HTTPS://Example.com/Case?Key=Value"
+        val link = findCommentLinkRanges(text).single()
+        assertEquals(text, text.substring(link.start, link.end))
+        assertEquals("https://Example.com/Case?Key=Value", link.url)
+    }
+
+    @Test
     fun excludesUnmatchedClosingPunctuationButKeepsBalancedParentheses() {
         val text = "(https://example.com/a_(b)), next https://example.org/x] https://example.jp/終わり）。"
 

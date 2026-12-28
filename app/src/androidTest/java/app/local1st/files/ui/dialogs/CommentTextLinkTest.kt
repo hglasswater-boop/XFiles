@@ -42,6 +42,9 @@ class CommentTextLinkTest {
         val layoutResults = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layoutResults) }
         assertEquals(1, layoutResults.size)
+        val plainBounds = layoutResults.single().getBoundingBox(0)
+        node.performTouchInput { click(plainBounds.center) }
+        composeRule.runOnIdle { assertEquals(emptyList<String>(), opened) }
         val linkStart = "コメント: ".length
         val linkBounds = layoutResults.single().getBoundingBox(linkStart + "https://example.com/path".length / 2)
         node.performTouchInput { click(Offset(linkBounds.center.x, linkBounds.center.y)) }

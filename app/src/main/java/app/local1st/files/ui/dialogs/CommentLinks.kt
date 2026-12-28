@@ -12,7 +12,11 @@ internal fun findCommentLinkRanges(text: String): List<CommentLinkRange> =
         if (scheme != "http" && scheme != "https" || uri.host.isNullOrBlank()) {
             return@mapNotNull null
         }
-        CommentLinkRange(match.range.first, match.range.first + candidate.length, candidate)
+        CommentLinkRange(
+            match.range.first,
+            match.range.first + candidate.length,
+            scheme + candidate.substring(scheme.length),
+        )
     }.toList()
 
 private val HTTP_URL = Regex("(?i)https?://[^\\p{Z}\\s<>\\\"']+")
