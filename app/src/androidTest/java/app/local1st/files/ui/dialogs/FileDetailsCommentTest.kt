@@ -74,7 +74,50 @@ class FileDetailsCommentTest {
         }
     }
 
-    private fun showDetailsAndWait(entry: XEntry, comment: String) {
+    @Test
+    fun smbMdtaCommentAndUrlAppearAsIndependentDetails() {
+        val comment = "A synthetic mdta comment"
+        val url = "https://example.com/item"
+        val bytes = mp4WithMdta(comment, url)
+        val entry = XEntry(
+            id = "smb://mdta-dialog-test/video.mp4",
+            name = "video.mp4",
+            isDir = false,
+            size = bytes.size.toLong(),
+            mime = "video/mp4",
+        )
+        withFixtureBytes(bytes) {
+            showDetailsAndWait(entry, comment, url)
+        }
+    }
+
+    @Test
+    fun localMdtaCommentAndUrlAppearAsIndependentDetails() {
+        val comment = "Local keyed comment"
+        val url = "https://example.com/local"
+        val cacheDir = androidx.test.platform.app.InstrumentationRegistry
+            .getInstrumentation().targetContext.cacheDir
+        val file = File.createTempFile("xfiles-mdta-details-", ".mp4", cacheDir)
+        try {
+            file.writeBytes(mp4WithMdta(comment, url))
+            showDetailsAndWait(
+                XEntry(
+                    id = "file://${file.absolutePath}",
+                    name = file.name,
+                    isDir = false,
+                    size = file.length(),
+                    mime = "video/mp4",
+                    localPath = file.absolutePath,
+                ),
+                comment,
+                url,
+            )
+        } finally {
+            file.delete()
+        }
+    }
+
+    private fun showDetailsAndWait(entry: XEntry, comment: String, url: String? = null) {
         var visible by mutableStateOf(true)
         compose.setContent {
             MaterialTheme {
@@ -89,6 +132,7 @@ class FileDetailsCommentTest {
                     .fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithText(expected, substring = true).assertExists()
+            url?.let { compose.onNodeWithText("URL: $it", substring = true).assertExists() }
         } finally {
             compose.runOnIdle { visible = false }
             compose.waitForIdle()
@@ -96,7 +140,10 @@ class FileDetailsCommentTest {
     }
 
     private fun withFixtureBackend(comment: String, block: () -> Unit) {
-        val bytes = mp4WithComment(comment)
+        withFixtureBytes(mp4WithComment(comment), block)
+    }
+
+    private fun withFixtureBytes(bytes: ByteArray, block: () -> Unit) {
         val installed = SmbRandomAccessBackends.installForTesting(
             SmbRandomAccessBackend { _, _ ->
                 object : SmbRandomAccessHandle {
@@ -141,5 +188,27 @@ class FileDetailsCommentTest {
         val meta = box("meta", byteArrayOf(0, 0, 0, 0) + ilst)
         val udta = box("udta", meta)
         return box("moov", udta)
+    }
+
+    private fun mp4WithMdta(comment: String, url: String): ByteArray {
+        fun box(type: String, payload: ByteArray): ByteArray = ByteBuffer.allocate(8 + payload.size)
+            .order(ByteOrder.BIG_ENDIAN).putInt(8 + payload.size)
+            .put(type.toByteArray(Charsets.ISO_8859_1)).put(payload).array()
+
+        fun key(name: String): ByteArray {
+            val bytes = name.toByteArray(Charsets.UTF_8)
+            return ByteBuffer.allocate(8 + bytes.size).order(ByteOrder.BIG_ENDIAN)
+                .putInt(8 + bytes.size).put("mdta".toByteArray(Charsets.ISO_8859_1)).put(bytes).array()
+        }
+
+        fun item(index: Int, value: String): ByteArray {
+            val type = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(index).array()
+            return box(String(type, Charsets.ISO_8859_1), box("data", byteArrayOf(0, 0, 0, 1, 0, 0, 0, 0) + value.toByteArray(Charsets.UTF_8)))
+        }
+
+        val keys = box("keys", byteArrayOf(0, 0, 0, 0, 0, 0, 0, 3) + key("unknown") + key("url") + key("comment"))
+        val ilst = box("ilst", item(2, url) + item(3, comment))
+        val meta = box("meta", byteArrayOf(0, 0, 0, 0) + keys + ilst)
+        return box("moov", box("udta", meta))
     }
 }
