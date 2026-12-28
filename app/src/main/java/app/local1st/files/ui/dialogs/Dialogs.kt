@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,8 +30,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
@@ -723,7 +731,7 @@ fun FileDetailsDialog(entry: XEntry, onDismiss: () -> Unit) {
                         }
                     }
                     fileComment?.let { comment ->
-                        Text("コメント: $comment")
+                        CommentText(comment)
                     }
                 }
             }
@@ -732,4 +740,41 @@ fun FileDetailsDialog(entry: XEntry, onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
         },
     )
+}
+
+@Composable
+internal fun CommentText(comment: String) {
+    val uriHandler = LocalUriHandler.current
+    val linkColor = MaterialTheme.colorScheme.primary
+    val annotatedComment = remember(comment, uriHandler, linkColor) {
+        buildAnnotatedString {
+            append("コメント: ")
+            val offset = length
+            append(comment)
+            findCommentLinkRanges(comment).forEach { range ->
+                addLink(
+                    LinkAnnotation.Url(
+                        range.url,
+                        TextLinkStyles(
+                            style = SpanStyle(
+                                color = linkColor,
+                                textDecoration = TextDecoration.Underline,
+                            ),
+                        ),
+                        LinkInteractionListener { link ->
+                            val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
+                            try {
+                                uriHandler.openUri(url)
+                            } catch (_: IllegalArgumentException) {
+                                // Android reports a missing ACTION_VIEW handler as IllegalArgumentException.
+                            }
+                        },
+                    ),
+                    start = offset + range.start,
+                    end = offset + range.end,
+                )
+            }
+        }
+    }
+    Text(annotatedComment)
 }
